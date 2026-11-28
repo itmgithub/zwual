@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Xcode user-specific state (contains local paths)
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Vendor captive-portal reference templates (Zyxel firmware content,
+# not part of this app and not covered by this project's license)
+templates/

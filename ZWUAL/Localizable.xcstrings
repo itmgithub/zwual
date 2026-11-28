@@ -1,0 +1,476 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "%@ (error code %lld)": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (foutcode %lld)"
+          }
+        }
+      }
+    },
+    "About ZWUAL": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over ZWUAL"
+          }
+        }
+      }
+    },
+    "Accept certificate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepteer certificaat"
+          }
+        }
+      }
+    },
+    "Accepted certificate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geaccepteerd certificaat"
+          }
+        }
+      }
+    },
+    "BSD 3-Clause License": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BSD 3-Clause-licentie"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuleer"
+          }
+        }
+      }
+    },
+    "Cannot reach %@. Check that the URL is correct, the ZyWall is reachable, and that HTTP/HTTPS and the port number are right.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan %@ niet bereiken. Controleer of de URL correct is, de ZyWall bereikbaar is, en of HTTP/HTTPS en poortnummer kloppen."
+          }
+        }
+      }
+    },
+    "Certificate:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificaat:"
+          }
+        }
+      }
+    },
+    "Check certificate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleer certificaat"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluit"
+          }
+        }
+      }
+    },
+    "Configuration incomplete": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuratie onvolledig"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbonden"
+          }
+        }
+      }
+    },
+    "Connecting…": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinding maken…"
+          }
+        }
+      }
+    },
+    "Connection refused by %@. Check the port number.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinding geweigerd door %@. Controleer het poortnummer."
+          }
+        }
+      }
+    },
+    "Connection timed out. Is the ZyWall reachable at this address?": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinding verlopen (timeout). Is de ZyWall op dit adres bereikbaar?"
+          }
+        }
+      }
+    },
+    "Developer:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ontwikkelaar:"
+          }
+        }
+      }
+    },
+    "E-mail:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mail:"
+          }
+        }
+      }
+    },
+    "Error": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fout"
+          }
+        }
+      }
+    },
+    "Forget": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergeet"
+          }
+        }
+      }
+    },
+    "HTTP — no certificate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP — geen certificaat"
+          }
+        }
+      }
+    },
+    "Host name not found: %@\nTip: use the IP address instead of a host name.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hostnaam niet gevonden: %@\nTip: gebruik het IP-adres in plaats van een hostnaam."
+          }
+        }
+      }
+    },
+    "Invalid response from server": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ongeldig antwoord van server"
+          }
+        }
+      }
+    },
+    "License text not found.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licentietekst niet gevonden."
+          }
+        }
+      }
+    },
+    "License:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licentie:"
+          }
+        }
+      }
+    },
+    "Login URL:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login-URL:"
+          }
+        }
+      }
+    },
+    "Login failed (HTTP %lld) — check username and password": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen mislukt (HTTP %lld) — controleer gebruikersnaam en wachtwoord"
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet verbonden"
+          }
+        }
+      }
+    },
+    "Not trusted": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet vertrouwd"
+          }
+        }
+      }
+    },
+    "Password:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wachtwoord:"
+          }
+        }
+      }
+    },
+    "Quit ZWUAL": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop ZWUAL"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opslaan"
+          }
+        }
+      }
+    },
+    "Saved — type to change": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opgeslagen — typ om te wijzigen"
+          }
+        }
+      }
+    },
+    "Session expired — click to log in again": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessie verlopen — klik om opnieuw in te loggen"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingen…"
+          }
+        }
+      }
+    },
+    "Subject:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onderwerp:"
+          }
+        }
+      }
+    },
+    "TLS error: %@\nTip: check that HTTPS is correct, or use HTTP.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TLS-fout: %@\nTip: controleer of HTTPS correct is of gebruik HTTP."
+          }
+        }
+      }
+    },
+    "The certificate of %@ is not trusted. Review and accept it in Settings.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het certificaat van %@ wordt niet vertrouwd. Controleer en accepteer het in Instellingen."
+          }
+        }
+      }
+    },
+    "The certificate of %@ is not valid (for example self-signed). Only accept it if you are sure it is the certificate of your own firewall.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het certificaat van %@ is niet geldig (bijvoorbeeld self-signed). Accepteer het alleen als je zeker weet dat het het certificaat van je eigen firewall is."
+          }
+        }
+      }
+    },
+    "The login URL is not valid": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De login-URL is niet geldig"
+          }
+        }
+      }
+    },
+    "Username:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruikersnaam:"
+          }
+        }
+      }
+    },
+    "Valid certificate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geldig certificaat"
+          }
+        }
+      }
+    },
+    "Version %@ (%@)": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versie %@ (%@)"
+          }
+        }
+      }
+    },
+    "ZWUAL is not affiliated with or endorsed by Zyxel in any way.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ZWUAL is op geen enkele wijze gelieerd aan of verbonden met Zyxel."
+          }
+        }
+      }
+    },
+    "ZWUAL — Settings": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ZWUAL — Instellingen"
+          }
+        }
+      }
+    },
+    "ZyWall User Agent — Login": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ZyWall User Agent — Inloggen"
+          }
+        }
+      }
+    },
+    "password": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wachtwoord"
+          }
+        }
+      }
+    },
+    "username": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gebruikersnaam"
+          }
+        }
+      }
+    }
+  }
+}

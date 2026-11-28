@@ -1,0 +1,452 @@
+# ZWUAL — Developer Guide
+
+This guide is for developers who want to understand, build or change ZWUAL.
+For what the app does from a user's point of view, read [README.md](README.md)
+first.
+
+ZWUAL is small (about 1,100 lines of Swift in 8 files), has no third-party
+dependencies and no build scripts. You can read all of it in an hour; this
+document tells you where to start and what is not obvious from the code.
+
+---
+
+## Contents
+
+1. [Building and running](#1-building-and-running)
+2. [Dependencies](#2-dependencies)
+3. [Project layout](#3-project-layout)
+4. [Architecture](#4-architecture)
+5. [The firewall protocol](#5-the-firewall-protocol)
+6. [Certificate trust](#6-certificate-trust)
+7. [Persistence](#7-persistence)
+8. [Concurrency and threading](#8-concurrency-and-threading)
+9. [Localization](#9-localization)
+10. [Design patterns used](#10-design-patterns-used)
+11. [Coding style](#11-coding-style)
+12. [Common changes, step by step](#12-common-changes-step-by-step)
+13. [Gotchas and known limitations](#13-gotchas-and-known-limitations)
+14. [Releasing](#14-releasing)
+
+---
+
+## 1. Building and running
+
+**Requirements:** a Mac with Xcode 15 or later. The app targets macOS 14
+(Sonoma) and later.
+
+1. Open `ZWUAL.xcodeproj`.
+2. Select the **ZWUAL** target → *Signing & Capabilities* → choose your own
+   team. Change the bundle identifier if you are not the maintainer (see
+   [Gotchas](#13-gotchas-and-known-limitations): changing it resets settings).
+3. Run (⌘R). The app has no window and no Dock icon. Look for the circle-with-
+   diode icon in the menu bar. Right-click it for Settings, About and Quit.
+
+From the command line:
+
+```sh
+xcodebuild -project ZWUAL.xcodeproj -target ZWUAL -configuration Debug build
+```
+
+The repository contains no shared scheme (`xcuserdata/` is git-ignored), so use
+`-target`, not `-scheme`. Xcode creates a scheme on first open. If you set up
+CI, mark the scheme as *Shared* in Xcode and commit it.
+
+**Testing against a firewall:** you need a ZyWALL/USG with web authentication
+(captive portal) enabled, and an account on it. There is no mock server and
+there are no automated tests (see [Gotchas](#13-gotchas-and-known-limitations)).
+
+---
+
+## 2. Dependencies
+
+There are **no third-party dependencies**: no Swift Package Manager, CocoaPods
+or Carthage. Everything comes from Apple's SDK:
+
+| Framework   | Used for |
+|-------------|----------|
+| SwiftUI     | Settings and About views, app entry point |
+| AppKit      | Menu bar item, context menu, panels, icon drawing |
+| Combine     | Observing service state from the menu bar controller |
+| Foundation  | `URLSession` networking, `UserDefaults` |
+| Security    | Keychain access, certificate trust evaluation |
+| CryptoKit   | SHA-256 certificate fingerprints |
+
+Keep it this way if you can. A new dependency must have a license compatible
+with BSD 3-Clause (see [LICENSE](LICENSE)).
+
+---
+
+## 3. Project layout
+
+```
+ZWUAL/
+├── ZyWallAgentApp.swift      @main entry point; declares no windows
+├── AppDelegate.swift         Creates the service and the status bar controller
+├── StatusBarController.swift Menu bar icon, clicks, context menu, panels
+├── PreferencesView.swift     SwiftUI settings form (incl. certificate UI)
+├── AboutView.swift           SwiftUI About window and license popover
+├── ZyWallService.swift       Login / keepalive / logout, connection state
+├── CertificateTrust.swift    TLS trust decisions and accepted-certificate store
+├── KeychainHelper.swift      Password storage in the Keychain
+├── Localizable.xcstrings     UI strings, English source + Dutch
+├── InfoPlist.xcstrings       Localized Info.plist values (copyright, name)
+├── Assets.xcassets           AppIcon (all macOS sizes) and AccentColor
+├── Info.plist                Bundle settings, ATS exception, LSUIElement
+└── ZWUAL.entitlements        App Sandbox + outgoing network
+LICENSE                       Also bundled into the app, shown in About
+docs/AppIcon-1024.png         Master image the AppIcon sizes are made from
+```
+
+The Xcode project uses classic groups (not folder references). **A new
+source file must be added to the target** (Xcode does this when you create it
+through *File → New*).
+
+---
+
+## 4. Architecture
+
+ZWUAL is an AppKit menu bar app with a SwiftUI UI for its two windows, built
+around one service object.
+
+```
+ZyWallAgentApp (@main, SwiftUI App)
+  └── AppDelegate (NSApplicationDelegate)
+        ├── ZyWallService (ObservableObject)  ← single source of truth
+        │     ├── URLSession + CertificateTrustDelegate
+        │     ├── KeychainHelper / UserDefaults
+        │     └── keepalive Task
+        └── StatusBarController (AppKit)
+              ├── NSStatusItem (icon tinted by service.state)
+              ├── context menu: Settings… / About ZWUAL / Quit
+              ├── NSPanel → NSHostingView → PreferencesView (SwiftUI)
+              └── NSPanel → NSHostingView → AboutView (SwiftUI)
+```
+
+### Responsibilities
+
+- **`ZyWallAgentApp`**: the SwiftUI `App`. Its only scene is an empty
+  `Settings { EmptyView() }`, so SwiftUI opens no windows. All real setup
+  happens in `AppDelegate`, connected through `@NSApplicationDelegateAdaptor`.
+- **`AppDelegate`**: sets the activation policy to `.accessory` (no Dock icon,
+  together with `LSUIElement` in Info.plist), creates the service and the
+  status bar controller, and delays quitting until the logout is done (see
+  [section 8](#8-concurrency-and-threading)).
+- **`ZyWallService`**: all networking and connection state. It knows nothing
+  about the UI. It publishes `state`, `lastError` and `untrustedCertificate`.
+- **`StatusBarController`**: all AppKit UI. It subscribes to the service with
+  Combine, redraws the icon when `state` changes, opens Settings when
+  `untrustedCertificate` becomes non-nil, and turns clicks into service calls.
+- **`PreferencesView` / `AboutView`**: SwiftUI views hosted in `NSPanel`s. The
+  service is passed into `PreferencesView` with `.environmentObject`.
+- **`CertificateTrust.swift`**: trust decisions for HTTPS connections. See
+  [section 6](#6-certificate-trust).
+- **`KeychainHelper`**: wraps the Security framework's generic-password API.
+
+### Connection state machine
+
+`ConnectionState` (in `ZyWallService.swift`) drives the icon and the left-click
+action:
+
+```
+              left click                  login OK
+disconnected ───────────▶ connecting ───────────────▶ connected
+     ▲  ▲                     │                          │
+     │  │                     │ login error              │ left click → logout()
+     │  │                     ▼                          │ keepalive says expired
+     │  └──── logout() ──── failed ◀─────────────────────┘ (→ disconnected)
+     │                        │
+     └────────────────────────┘ left click → retry login
+```
+
+| State          | Icon                   | Left click does |
+|----------------|------------------------|-----------------|
+| `disconnected` | template (white/black) | `login()`, or opens Settings if not configured |
+| `connecting`   | orange                 | `logout()` |
+| `connected`    | red                    | `logout()` |
+| `failed`       | gray                   | `login()` (retry) |
+
+The icon is drawn in code (`makeFirewallIcon()`), not loaded from the asset
+catalog, so it can be a template image in the "disconnected" state and tinted
+in the others.
+
+---
+
+## 5. The firewall protocol
+
+ZWUAL imitates the firewall's own captive-portal web page. All of this lives in
+`ZyWallService.login()`, `startKeepAlive()` and `logout()`.
+
+| Step       | Request | Notes |
+|------------|---------|-------|
+| Discover   | `GET {login URL}` (follows redirects) | The final URL normally has `gw_addr` and `mp_idx` query parameters. Without them, `gw_addr` = scheme + host + port of the login URL and `mp_idx` = `0`. |
+| Login      | `POST {gw_addr}/weblogin.cgi`, form body `username`, `password`, `mp_idx` | Success = HTTP 200 or 302 **and** no error marker in the HTML (`containsLoginError`). On failure, `extractErrorMessage` tries to pull a message out of the HTML. |
+| Keepalive  | `GET {gw_addr}/access.cgi?callback=getTimes`, every 30 s | HTTP 401/403, or a body containing `"-1"` or `=-1`, means the session expired → state `disconnected`. Network errors are ignored until the next try. |
+| Logout     | `POST {gw_addr}/setuser.cgi?external`, body `perform=logout&mp_idx=…` | Fire-and-forget. Cookies are cleared **after** the request, because the firewall identifies the session by cookie. |
+
+Other details:
+
+- All requests send a desktop Safari `User-Agent` (`browserUserAgent`),
+  because some firmware serves different pages to unknown clients.
+- Cookies go to `HTTPCookieStorage.shared` (the app's own store, since the app
+  is sandboxed).
+- Form values are encoded with `String.formEncoded`, which escapes everything
+  except `A–Z a–z 0–9 - . _ ~`. Do not switch it to `.urlQueryAllowed`: that
+  leaves `&`, `+` and `=` unescaped and breaks such passwords.
+- Error detection is **heuristic**, based on HTML text. Different firmware
+  versions may need extra markers in `containsLoginError`.
+
+To try requests by hand:
+
+```sh
+curl -k -c jar -b jar -L "https://<firewall>/user/login.html" -o /dev/null -w '%{url_effective}\n'
+curl -k -c jar -b jar -d 'username=…&password=…&mp_idx=0' "https://<firewall>/weblogin.cgi"
+curl -k -c jar -b jar "https://<firewall>/access.cgi?callback=getTimes"
+```
+
+---
+
+## 6. Certificate trust
+
+Firewalls usually serve the portal with a self-signed certificate. ZWUAL uses
+**trust on first use with pinning**: the user accepts one specific certificate
+per host.
+
+`CertificateTrustDelegate.urlSession(_:didReceive:completionHandler:)` decides
+for every TLS connection:
+
+1. `SecTrustEvaluateWithError` passes → **accept** (`.systemTrusted`).
+2. Otherwise compute the SHA-256 fingerprint of the leaf certificate. If it
+   equals the fingerprint stored for this host in `CertificateTrustStore` →
+   **accept** (`.accepted`).
+3. Otherwise **reject**, and record the certificate as `.untrusted(info)`.
+
+The delegate stores the decision per host. After a failed login,
+`ZyWallService` reads `rejectedCertificate` and publishes it as
+`untrustedCertificate`. `StatusBarController` then opens Settings, and
+`PreferencesView` shows the subject, the fingerprint and an *Accept certificate*
+button.
+
+The *Check certificate* button calls `ZyWallService.checkCertificate(urlString:)`.
+It uses a **fresh ephemeral `URLSession`** with its own delegate, so a cached TLS
+session cannot hide the real certificate. The session is invalidated
+afterwards (`finishTasksAndInvalidate`); without that, the session keeps its
+delegate alive forever.
+
+**App Transport Security:** Info.plist sets only `NSAllowsArbitraryLoads`.
+Do **not** add `NSAllowsLocalNetworking` or any other ATS exception key: when
+one of those is present, macOS ignores `NSAllowsArbitraryLoads` and ATS blocks
+self-signed certificates before the delegate runs (error `-1200` / `-9802`).
+
+---
+
+## 7. Persistence
+
+| What | Where | Key |
+|------|-------|-----|
+| Login URL | `UserDefaults.standard` | `zyWallURL` |
+| Username | `UserDefaults.standard` | `zyWallUsername` |
+| Password | Keychain, generic password; service = bundle identifier | account `zyWallPassword` |
+| Accepted certificates | `UserDefaults.standard`, `[host: fingerprint]` | `acceptedCertificates` |
+| *(legacy)* Keepalive URL | removed on every save | `zyWallKeepAliveURL` |
+
+The settings form **never loads the stored password**. It only asks
+`KeychainHelper.hasPassword(forKey:)`, which checks that the item exists without
+reading the secret. An empty password field on save means "keep the stored
+password"; a non-empty field replaces it. Keep it that way: the password must
+not be readable from the UI.
+
+`KeychainHelper` keeps an in-memory cache after the first read. Without it,
+macOS can show a Keychain prompt every time the password is read (for example
+after every rebuild with a different signature).
+
+The keys are string literals at the point of use. If you add more settings,
+collect them in one place (for example a `enum DefaultsKey`) instead of adding
+more literals.
+
+---
+
+## 8. Concurrency and threading
+
+- `ZyWallService` is **not** `@MainActor`. Its network code runs in `async`
+  functions on background executors. **Every write to a `@Published` property
+  must happen on the main thread.** Use `setState(_:error:)` (which uses
+  `MainActor.run`), `await MainActor.run { … }`, or `DispatchQueue.main.async`.
+- The keepalive loop is a `Task` stored in `keepAliveTask`. `logout()` and a
+  new `startKeepAlive` cancel it. It sleeps for 30 seconds between requests.
+- `logout()` resets local state at once (so the icon changes immediately) and
+  sends the logout request in a `Task.detached`, which it returns.
+- **Quitting** goes through `AppDelegate.applicationShouldTerminate`. If there
+  is an active session, it returns `.terminateLater`, waits for the logout task
+  (request timeout 3 s), and then calls `reply(toApplicationShouldTerminate:)`.
+  A `DispatchQueue.main.asyncAfter` fallback replies after 4 s anyway, so a
+  hanging request can never block quitting. This covers the Quit menu item, ⌘Q,
+  system logout and shutdown. Do not log out anywhere else on quit.
+- `CertificateTrustDelegate` is called on `URLSession`'s background delegate
+  queue. Its shared dictionary is protected with an `NSLock`.
+- `StatusBarController` receives Combine events with `.receive(on: RunLoop.main)`.
+- Windows are shown in the next run-loop cycle (`DispatchQueue.main.async` in
+  `present(_:)`). This avoids a SwiftUI/AppKit layout-recursion warning.
+
+The project uses Swift 5 language mode. Moving to Swift 6 strict concurrency
+will mean making `ZyWallService` `@MainActor` (or an actor) and marking the
+delegate `Sendable`. That is a good next step, but not needed today.
+
+---
+
+## 9. Localization
+
+- The **development language is English**. Source strings in the code are
+  English and are also the English translation.
+- **Dutch** is in `Localizable.xcstrings` (UI) and `InfoPlist.xcstrings`
+  (copyright line, bundle name).
+- macOS picks the user's preferred language. If neither English nor Dutch
+  matches, it falls back to the development language, English.
+
+Rules for code:
+
+| You write | Result |
+|-----------|--------|
+| `Text("Save")`, `Button("Cancel")`, `Label("Connected", …)` | Localized automatically (string literal → `LocalizedStringKey`) |
+| `String(localized: "Login failed (HTTP \(code))")` | Localized; key becomes `Login failed (HTTP %lld)` |
+| `Text(verbatim: "ZWUAL")`, `TextField(String("https://…"), …)` | **Not** localized: names, URLs, technical values |
+| `Text(someStringVariable)` | Not localized; translate the value where it is made |
+
+Use `String(localized:)` for every user-visible string outside SwiftUI views:
+menu titles, window titles and error messages.
+
+**Adding or changing a string:** write it in English in the code and build.
+Xcode adds the new key to `Localizable.xcstrings` and marks it *New*. Open the
+catalog, enter the Dutch translation, and check that no keys are *Stale* (no
+longer used) or untranslated.
+
+**Adding a language:** open `Localizable.xcstrings` and `InfoPlist.xcstrings`
+in Xcode, click **+** and pick the language. Xcode adds it to the project's
+known regions.
+
+---
+
+## 10. Design patterns used
+
+| Pattern | Where | Why |
+|---------|-------|-----|
+| **Observable service / single source of truth** | `ZyWallService` (`ObservableObject` + `@Published`) | The SwiftUI views and the AppKit controller all read the same state. |
+| **Observer (Combine)** | `StatusBarController.observeState()` | AppKit code reacts to state changes without the service knowing about the UI. |
+| **State machine (enum)** | `ConnectionState` | One enum drives the icon color and the left-click action; impossible states cannot exist. |
+| **Delegate** | `AppDelegate`, `CertificateTrustDelegate`, `NSWindowDelegate` on `StatusBarController` | Standard Cocoa hooks for app life cycle, TLS challenges and window closing. |
+| **AppKit host + SwiftUI content** | `makePanel(title:rootView:)` → `NSPanel` + `NSHostingView` | AppKit gives full control over the menu bar item and panels; SwiftUI keeps the forms short. |
+| **Dependency injection (light)** | Service passed to `StatusBarController(service:)` and to views via `.environmentObject` | No singletons for the service; one instance, made in `AppDelegate`. |
+| **Namespace enum** | `KeychainHelper`, `CertificateTrustStore` | A caseless `enum` with `static` members groups stateless helpers that must not be instantiated. |
+| **Trust on first use + pinning** | `CertificateTrust.swift` | Safe use of self-signed certificates; see [section 6](#6-certificate-trust). |
+| **Cache-aside** | `KeychainHelper.cache` | Avoids repeated Keychain prompts. |
+| **Lazy window creation** | `preferencesWindow` / `aboutWindow` | Windows are made on first use and released on close (`windowWillClose`). |
+
+---
+
+## 11. Coding style
+
+There is no linter configuration. Follow the existing code:
+
+- **Formatting:** 4-space indentation, opening brace on the same line, no
+  trailing whitespace. Related assignments may be column-aligned
+  (`let url  = …` / `let user = …`), as in the existing code.
+- **Naming:** Swift API Design Guidelines. `UpperCamelCase` types,
+  `lowerCamelCase` everything else, and argument labels that read as English
+  (`acceptedFingerprint(forHost:)`, `checkCertificate(urlString:)`).
+- **Access control:** make everything `private` unless another type needs it.
+  Use `final` for classes that are not meant to be subclassed.
+- **Structure:** group code inside a type with `// MARK: - Section` comments
+  (*Login*, *Logout*, *Keepalive*, *Certificates*, …).
+- **Errors:** errors are not thrown out of the service. They become a
+  `ConnectionState.failed` plus a localized, human-readable `lastError`
+  (`friendlyError(_:url:)`). Add a case there for new `NSURLError` codes rather
+  than showing raw error text.
+- **Optionals:** use `guard let … else { return }` early. Avoid `!`, except for
+  values that are guaranteed by constants (for example the `mailto:` URL in
+  `AboutView`).
+- **SwiftUI:** small computed sub-views (`connectionBadge`,
+  `certificateSummary`) and helper functions (`untrustedCertificateBox(_:)`)
+  instead of one long `body`. Fixed widths on the root view; the panel takes
+  its size from the view (`fittingSize`).
+- **Comments:** explain *why*, not *what*. Older comments are partly in Dutch;
+  write new comments in English, since this is a public repository.
+- **Strings:** all user-visible text must be localizable (see
+  [section 9](#9-localization)).
+
+---
+
+## 12. Common changes, step by step
+
+**Add a setting**
+1. Add a `@State` field in `PreferencesView`, loaded from `UserDefaults`.
+2. Add a `GridRow` to the `Grid` in `body`.
+3. Store it in `save()`. A secret goes to `KeychainHelper`, never to
+   `UserDefaults`.
+4. Read it in `ZyWallService`. Add the key to the table in
+   [section 7](#7-persistence).
+5. Build and translate the new strings.
+
+**Support a different firmware response**
+- Different error text → extend the list in `containsLoginError`.
+- Different expiry signal → extend the check in `sendKeepAlive`.
+- Different endpoints → `login()` / `logout()`; keep the protocol table in
+  [section 5](#5-the-firewall-protocol) up to date.
+
+**Add a context-menu item**
+Add an `NSMenuItem` in `StatusBarController.showContextMenu()`, with
+`target = self` and an `@objc` action. Use `String(localized:)` for the title.
+For a new window, follow `showAbout()`: an optional `NSWindow` property,
+`makePanel(title:rootView:)`, `present(_:)`, and a check in `windowWillClose`.
+
+**Change the app icon**
+Replace `docs/AppIcon-1024.png` (1024 × 1024, transparent corners) and
+regenerate the sizes:
+
+```sh
+D=ZWUAL/Assets.xcassets/AppIcon.appiconset
+for pt in 16 32 128 256 512; do
+  sips -z $pt $pt docs/AppIcon-1024.png --out $D/icon_${pt}x${pt}.png
+  sips -z $((pt*2)) $((pt*2)) docs/AppIcon-1024.png --out $D/icon_${pt}x${pt}@2x.png
+done
+```
+
+The menu bar icon is separate: it is drawn in
+`StatusBarController.makeFirewallIcon()`.
+
+---
+
+## 13. Gotchas and known limitations
+
+- **Changing the bundle identifier resets everything.** `UserDefaults` and
+  the Keychain service are both tied to it. Users must enter their settings
+  again.
+- **Sandbox:** the app only has `com.apple.security.network.client`. Anything
+  else (reading files, Apple Events, …) needs a new entitlement in
+  `ZWUAL.entitlements`, and App Review will ask why.
+- **ATS keys:** see [section 6](#6-certificate-trust). Do not add
+  `NSAllowsLocalNetworking`.
+- **No automated tests.** The HTML parsing (`containsLoginError`,
+  `extractErrorMessage`, `extractGwAddr`) and `CertificateTrustDelegate` are
+  the best candidates for unit tests. A unit-test target would need to be added
+  to the project first.
+- **No logging.** For debugging, add `os.Logger` calls (subsystem = bundle
+  identifier) and watch them in Console.app. Never log passwords or cookies.
+
+---
+
+## 14. Releasing
+
+1. Set the version in the target's build settings:
+   `MARKETING_VERSION` (e.g. `0.9`, shown to users) and
+   `CURRENT_PROJECT_VERSION` (build number; App Store Connect requires it to be
+   numeric and higher than the last upload). Info.plist reads both through
+   `$(…)` variables, and the About window shows them.
+2. Check that `Localizable.xcstrings` has no untranslated or stale keys.
+3. *Product → Archive* in Xcode, then *Distribute App → App Store Connect*.
+4. In the App Review notes, explain:
+   - why `NSAllowsArbitraryLoads` is needed: firewalls on local networks use
+     HTTP or self-signed HTTPS, and certificates are checked by the app itself
+     (pinning after explicit user approval);
+   - how to test: a ZyWALL/USG with web authentication is needed. Offer a
+     test account or a screen recording.
+5. Do not use the Zyxel name or logo in the App Store listing, other than to
+   say which firewalls the app works with. See the disclaimer in the README.
