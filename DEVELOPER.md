@@ -52,8 +52,37 @@ The repository contains no shared scheme (`xcuserdata/` is git-ignored), so use
 CI, mark the scheme as *Shared* in Xcode and commit it.
 
 **Testing against a firewall:** you need a ZyWALL/USG with web authentication
-(captive portal) enabled, and an account on it. There is no mock server and
-there are no automated tests (see [Gotchas](#13-gotchas-and-known-limitations)).
+(captive portal) enabled, and an account on it. There are no automated tests
+(see [Gotchas](#13-gotchas-and-known-limitations)), but there is a probe tool.
+
+### zwual-probe (command-line tool)
+
+`Tools/zwual-probe` checks a firewall with **the app's own code**
+(`ZyWallService`, `CertificateTrust`) and prints what it finds and what the app
+would conclude. Use it when a firmware behaves differently than expected.
+
+```sh
+Tools/build-probe.sh                                   # builds Tools/zwual-probe/zwual-probe
+Tools/zwual-probe/zwual-probe https://<firewall>/      # harmless GETs only
+Tools/zwual-probe/zwual-probe https://<firewall>/ --user alice --dump /tmp/fw
+```
+
+It shows, in four steps:
+1. the login page: redirects, final URL, page type (model, login form,
+   message, `error_num`), and the `gw_addr` / `mp_idx` the app would use;
+2. the TLS certificate per host: trusted by macOS or not, subject, SHA-256;
+3. `weblogin.cgi` and the keepalive URL **without** a session (the keepalive
+   must be judged "expired" here, or the app cannot detect expiry);
+4. with `--user`: a real login (password asked without echo), the app's
+   verdict, one keepalive (must be "active") and a logout (skip with
+   `--no-logout`).
+
+`--dump DIR` saves every received page, with the request in a comment on the
+first line. Those pages can contain user names; do not publish them.
+
+The probe accepts any certificate so it can see the pages; the app does not.
+Each `--user` run counts as a login attempt on the firewall (lockout rules
+apply).
 
 ---
 
@@ -93,6 +122,9 @@ ZWUAL/
 ├── Assets.xcassets           AppIcon (all macOS sizes) and AccentColor
 ├── Info.plist                Bundle settings, ATS exception, LSUIElement
 └── ZWUAL.entitlements        App Sandbox + outgoing network
+Tools/
+├── build-probe.sh            Builds the zwual-probe CLI (swiftc, no Xcode target)
+└── zwual-probe/main.swift    Diagnostic CLI, see section 1
 LICENSE                       Also bundled into the app, shown in About
 docs/AppIcon-1024.png         Master image the AppIcon sizes are made from
 ```
@@ -150,13 +182,25 @@ action:
 ```
               left click                  login OK
 disconnected ───────────▶ connecting ───────────────▶ connected
-     ▲  ▲                     │                          │
-     │  │                     │ login error              │ left click → logout()
-     │  │                     ▼                          │ keepalive says expired
-     │  └──── logout() ──── failed ◀─────────────────────┘ (→ disconnected)
-     │                        │
-     └────────────────────────┘ left click → retry login
+  ▲   ▲   ▲                 │    │                       │
+  │   │   └─────────────────┘    │ network / TLS error   │ left click → logout()
+  │   │   login rejected by      ▼                       │ keepalive says expired
+  │   │   firewall (wrong      failed                    │
+  │   │   password, quota, …)    │                       │
+  │   └──────────────────────────┘ left click → retry    │
+  └──────────────────────────────────────────────────────┘
 ```
+
+Two kinds of failure are deliberately treated differently:
+
+- **Login rejected by the firewall** (wrong password, locked out, quota, …):
+  state goes back to `disconnected` (white icon), and the reason is published
+  in `loginError`. `StatusBarController` then opens Settings, which shows the
+  message in red. Saving new settings clears it.
+- **Could not talk to the firewall** (network, timeout, TLS): state `failed`
+  (gray icon), reason in `lastError`. An untrusted certificate additionally sets
+  `untrustedCertificate`, which also opens Settings (see
+  [section 6](#6-certificate-trust)).
 
 | State          | Icon                   | Left click does |
 |----------------|------------------------|-----------------|
@@ -179,8 +223,8 @@ ZWUAL imitates the firewall's own captive-portal web page. All of this lives in
 | Step       | Request | Notes |
 |------------|---------|-------|
 | Discover   | `GET {login URL}` (follows redirects) | The final URL normally has `gw_addr` and `mp_idx` query parameters. Without them, `gw_addr` = scheme + host + port of the login URL and `mp_idx` = `0`. |
-| Login      | `POST {gw_addr}/weblogin.cgi`, form body `username`, `password`, `mp_idx` | Success = HTTP 200 or 302 **and** no error marker in the HTML (`containsLoginError`). On failure, `extractErrorMessage` tries to pull a message out of the HTML. |
-| Keepalive  | `GET {gw_addr}/access.cgi?callback=getTimes`, every 30 s | HTTP 401/403, or a body containing `"-1"` or `=-1`, means the session expired → state `disconnected`. Network errors are ignored until the next try. |
+| Login      | `POST {gw_addr}/weblogin.cgi`, form body `username`, `password`, `mp_idx` | Judged by `evaluateLoginResponse(finalURL:statusCode:html:)`, see below. |
+| Keepalive  | `GET {gw_addr}/access.cgi?callback=getTimes`, every 30 s | `isSessionExpired`: HTTP 401/403, a body containing `"-1"` or `=-1`, a redirect away from `access.cgi` (USG FLEX sends you to `redirect.cgi`), or the login form → session expired → state `disconnected`. Network errors are ignored until the next try. |
 | Logout     | `POST {gw_addr}/setuser.cgi?external`, body `perform=logout&mp_idx=…` | Fire-and-forget. Cookies are cleared **after** the request, because the firewall identifies the session by cookie. |
 
 Other details:
@@ -192,8 +236,46 @@ Other details:
 - Form values are encoded with `String.formEncoded`, which escapes everything
   except `A–Z a–z 0–9 - . _ ~`. Do not switch it to `.urlQueryAllowed`: that
   leaves `&`, `+` and `=` unescaped and breaks such passwords.
-- Error detection is **heuristic**, based on HTML text. Different firmware
-  versions may need extra markers in `containsLoginError`.
+- **How a rejected login is recognized.** The firewall never returns an error
+  status (always HTTP 200), and firmware differs in how it says "no":
+  - *External-portal templates* (older ZyWALL/USG) redirect back to the login
+    or error page with `error_num=<code>` in the query string, by HTTP 302 or
+    by a script in the page.
+  - *The built-in login page* of newer firmware (seen on a USG FLEX 50W) returns
+    the login form again, with the reason in `<p class="… redfont">`, for
+    example `Login denied`. `weblogin.cgi` behaves the same as the form's own
+    target (`POST /`).
+
+  `evaluateLoginResponse` (a pure, `static` function) checks, in order:
+  1. `error_num` in the final URL (after redirects) or in the HTML, and not
+     `0` → rejected, with the message from `message(forErrorNum:)`;
+  2. the response contains the login form (`<form name="login">` with a
+     password field) → rejected, with the `redfont` text if there is one
+     (`message(forDeniedText:)`);
+  3. final page is `login…` or `error…` → rejected (generic message);
+  4. HTTP status not 200/302 → rejected;
+  5. a known error phrase in the HTML → rejected;
+  6. otherwise → success.
+
+  When adding support for other firmware, capture its login page and its
+  "denied" response (`curl -k -d 'username=…&password=…' https://<fw>/weblogin.cgi`)
+  and check them against these rules.
+
+  | `error_num` | Meaning (from the portal's own `error.html`) |
+  |---|---|
+  | 0 | Authenticated successfully |
+  | -1 | Wrong username or password |
+  | -2 | Login attempt from a locked-out address |
+  | -3 | Maximum number of simultaneous logins reached |
+  | -4 | Login not allowed, contact the administrator |
+  | -5 | Account expired |
+  | -6 | Time period used up |
+  | -7 / -8 / -9 | Total / upload / download quota used up |
+  | -10 | Maximum number of logins reached |
+
+- **Do not use the page's HTML text as an error message.** The portal's login
+  page always contains a hidden `<span class="error">This is an error</span>`
+  placeholder.
 
 To try requests by hand:
 
@@ -356,10 +438,12 @@ There is no linter configuration. Follow the existing code:
   Use `final` for classes that are not meant to be subclassed.
 - **Structure:** group code inside a type with `// MARK: - Section` comments
   (*Login*, *Logout*, *Keepalive*, *Certificates*, …).
-- **Errors:** errors are not thrown out of the service. They become a
-  `ConnectionState.failed` plus a localized, human-readable `lastError`
-  (`friendlyError(_:url:)`). Add a case there for new `NSURLError` codes rather
-  than showing raw error text.
+- **Errors:** errors are not thrown out of the service. Connection problems
+  become `ConnectionState.failed` plus a localized, human-readable `lastError`
+  (`friendlyError(_:url:)`); add a case there for new `NSURLError` codes rather
+  than showing raw error text. A login the firewall rejects becomes
+  `disconnected` plus `loginError` (see the state machine in
+  [section 4](#4-architecture)).
 - **Optionals:** use `guard let … else { return }` early. Avoid `!`, except for
   values that are guaranteed by constants (for example the `mailto:` URL in
   `AboutView`).
@@ -386,7 +470,9 @@ There is no linter configuration. Follow the existing code:
 5. Build and translate the new strings.
 
 **Support a different firmware response**
-- Different error text → extend the list in `containsLoginError`.
+- New `error_num` code → add a case to `message(forErrorNum:)`.
+- Different error text without a code → extend the `markers` list in
+  `evaluateLoginResponse`.
 - Different expiry signal → extend the check in `sendKeepAlive`.
 - Different endpoints → `login()` / `logout()`; keep the protocol table in
   [section 5](#5-the-firewall-protocol) up to date.
@@ -424,9 +510,9 @@ The menu bar icon is separate: it is drawn in
   `ZWUAL.entitlements`, and App Review will ask why.
 - **ATS keys:** see [section 6](#6-certificate-trust). Do not add
   `NSAllowsLocalNetworking`.
-- **No automated tests.** The HTML parsing (`containsLoginError`,
-  `extractErrorMessage`, `extractGwAddr`) and `CertificateTrustDelegate` are
-  the best candidates for unit tests. A unit-test target would need to be added
+- **No automated tests.** `ZyWallService.evaluateLoginResponse` (a pure
+  `static` function, written to be testable), `extractGwAddr` and
+  `CertificateTrustDelegate` are the best candidates for unit tests. A unit-test target would need to be added
   to the project first.
 - **No logging.** For debugging, add `os.Logger` calls (subsystem = bundle
   identifier) and watch them in Console.app. Never log passwords or cookies.

@@ -37,6 +37,13 @@ class StatusBarController: NSObject {
             .compactMap { $0 }
             .sink { [weak self] _ in self?.showPreferences() }
             .store(in: &cancellables)
+
+        // Firewall rejected the login (e.g. wrong password): open Settings to show why
+        service.$loginError
+            .receive(on: RunLoop.main)
+            .compactMap { $0 }
+            .sink { [weak self] _ in self?.showPreferences() }
+            .store(in: &cancellables)
     }
 
     // MARK: - Click handling

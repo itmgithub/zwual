@@ -212,6 +212,16 @@
         }
       }
     },
+    "Incorrect username or password.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruikersnaam of wachtwoord onjuist."
+          }
+        }
+      }
+    },
     "Invalid response from server": {
       "localizations": {
         "nl": {
@@ -252,12 +262,42 @@
         }
       }
     },
+    "Login denied — check username and password.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen geweigerd — controleer gebruikersnaam en wachtwoord."
+          }
+        }
+      }
+    },
     "Login failed (HTTP %lld) — check username and password": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Inloggen mislukt (HTTP %lld) — controleer gebruikersnaam en wachtwoord"
+          }
+        }
+      }
+    },
+    "Login failed (firewall error %@).": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen mislukt (firewall-fout %@)."
+          }
+        }
+      }
+    },
+    "Login failed — check username and password": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen mislukt — controleer gebruikersnaam en wachtwoord"
           }
         }
       }
@@ -362,6 +402,26 @@
         }
       }
     },
+    "The account has expired.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het account is verlopen."
+          }
+        }
+      }
+    },
+    "The allowed time period has run out.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De toegestane tijdsperiode is verstreken."
+          }
+        }
+      }
+    },
     "The certificate of %@ is not trusted. Review and accept it in Settings.": {
       "localizations": {
         "nl": {
@@ -382,12 +442,82 @@
         }
       }
     },
+    "The download quota has been used up.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het downloadtegoed is op."
+          }
+        }
+      }
+    },
+    "The firewall refused the login: %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De firewall weigerde de login: %@"
+          }
+        }
+      }
+    },
     "The login URL is not valid": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "De login-URL is niet geldig"
+          }
+        }
+      }
+    },
+    "The maximum number of logins has been reached. Contact your administrator.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het maximale aantal logins is bereikt. Neem contact op met je beheerder."
+          }
+        }
+      }
+    },
+    "The maximum number of simultaneous logins has been reached.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het maximale aantal gelijktijdige logins is bereikt."
+          }
+        }
+      }
+    },
+    "The total data quota has been used up.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het totale datategoed is op."
+          }
+        }
+      }
+    },
+    "The upload quota has been used up.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het uploadtegoed is op."
+          }
+        }
+      }
+    },
+    "This address is temporarily locked out after too many failed logins.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit adres is tijdelijk geblokkeerd na te veel mislukte inlogpogingen."
           }
         }
       }
@@ -418,6 +548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Versie %@ (%@)"
+          }
+        }
+      }
+    },
+    "You are not allowed to log in. Contact your administrator.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je mag niet inloggen. Neem contact op met je beheerder."
           }
         }
       }

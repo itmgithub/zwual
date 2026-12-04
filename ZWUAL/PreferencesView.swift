@@ -99,6 +99,13 @@ struct PreferencesView: View {
                 untrustedCertificateBox(cert)
             }
 
+            if let loginError = service.loginError {
+                Label(loginError, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundColor(.red)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if case .error(let msg) = status {
                 Label(msg, systemImage: "exclamationmark.triangle.fill")
                     .foregroundColor(.red)
@@ -260,6 +267,7 @@ struct PreferencesView: View {
         if !password.isEmpty {
             KeychainHelper.save(password: password, forKey: "zyWallPassword")
         }
+        service.loginError = nil   // new credentials: the old rejection no longer applies
         status = .saved
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.onClose?() }
     }

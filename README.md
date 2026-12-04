@@ -19,10 +19,10 @@ diode symbol, and its color shows the connection state:
 
 | Icon color          | State                                          |
 |---------------------|------------------------------------------------|
-| White / black       | Not connected                                  |
+| White / black       | Not connected. After a rejected login (for example a wrong password) Settings opens and shows the reason. |
 | Orange              | Connecting…                                    |
 | Red                 | Connected: the firewall lets your traffic through |
-| Gray                | Login failed (the reason is shown in Settings) |
+| Gray                | The firewall could not be reached (network, timeout or certificate problem; the reason is shown in Settings) |
 
 - **Left click:** log in when not connected, log out when connected.
   On first use (nothing configured yet) it opens Settings.
@@ -50,8 +50,9 @@ ZWUAL talks to the firewall the same way the portal's own web page does:
    `mp_idx` (portal profile index). If they are missing, it uses the scheme,
    host and port of the login URL.
 2. **Log in.** It sends a form `POST` to `{gw_addr}/weblogin.cgi` with
-   `username`, `password` and `mp_idx`. An HTTP 200/302 without an error message
-   in the page counts as success.
+   `username`, `password` and `mp_idx`. If the firewall rejects the login, it
+   redirects back to its login page with an `error_num` code (for example `-1`
+   for a wrong password). ZWUAL translates that code into a readable message.
 3. **Keep alive.** Every 30 seconds it calls
    `{gw_addr}/access.cgi?callback=getTimes`. If the firewall reports the
    session as expired (`-1`, HTTP 401/403), the icon goes back to "not connected".
