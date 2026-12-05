@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ZyWallAgentApp: App {
+struct CaptivePortalAgentApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {

@@ -2,13 +2,11 @@ import Foundation
 
 /// Keys for everything ZWUAL stores in `UserDefaults`.
 enum DefaultsKey {
-    static let loginURL      = "zyWallURL"
-    static let username      = "zyWallUsername"
+    static let loginURL      = "captivePortalURL"
+    static let username      = "captivePortalUsername"
     static let portalProfile = "portalProfile"
     /// Whether the Portal tab is shown in Settings (revealed by clicking the shield 7 times).
     static let showPortalSettings = "showPortalSettings"
-    /// Legacy (before 1.0), removed on every save.
-    static let legacyKeepAliveURL = "zyWallKeepAliveURL"
 }
 
 /// The firewall-specific part of the protocol: which URLs to call and how to tell from

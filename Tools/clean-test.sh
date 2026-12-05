@@ -46,7 +46,7 @@ if [ -d "$CONTAINER" ] && ! ls "$CONTAINER" >/dev/null 2>&1; then
     echo "Give the terminal Full Disk Access, or delete ~/Library/Containers/$BUNDLE_ID in Finder."
     exit 1
 fi
-if defaults read "$PREFS" zyWallURL >/dev/null 2>&1; then
+if defaults read "$PREFS" captivePortalURL >/dev/null 2>&1; then
     echo "WARNING: the login URL is still stored."
     exit 1
 fi

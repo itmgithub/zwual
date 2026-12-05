@@ -30,7 +30,7 @@ class CaptivePortalService: ObservableObject {
     var isConfigured: Bool {
         let url  = UserDefaults.standard.string(forKey: DefaultsKey.loginURL) ?? ""
         let user = UserDefaults.standard.string(forKey: DefaultsKey.username) ?? ""
-        let pass = KeychainHelper.getPassword(forKey: "zyWallPassword") ?? ""
+        let pass = KeychainHelper.getPassword(forKey: "captivePortalPassword") ?? ""
         return !url.isEmpty && !user.isEmpty && !pass.isEmpty
     }
 
@@ -53,7 +53,7 @@ class CaptivePortalService: ObservableObject {
         guard
             let loginURLString = UserDefaults.standard.string(forKey: DefaultsKey.loginURL), !loginURLString.isEmpty,
             let username = UserDefaults.standard.string(forKey: DefaultsKey.username), !username.isEmpty,
-            let password = KeychainHelper.getPassword(forKey: "zyWallPassword"), !password.isEmpty,
+            let password = KeychainHelper.getPassword(forKey: "captivePortalPassword"), !password.isEmpty,
             let loginURL = URL(string: loginURLString)
         else {
             await setState(.failed, error: String(localized: "Configuration incomplete"))
@@ -70,7 +70,7 @@ class CaptivePortalService: ObservableObject {
 
         do {
             // Stap 1: Haal de login-pagina op om gw_addr en mp_idx te achterhalen.
-            // De ZyWall stuurt de browser naar login.html?gw_addr=...&mp_idx=...
+            // De Captive Portal stuurt de browser naar login.html?gw_addr=...&mp_idx=...
             var pageReq = URLRequest(url: loginURL)
             pageReq.setValue(Self.browserUserAgent, forHTTPHeaderField: "User-Agent")
             let (_, pageResponse) = try await urlSession.data(for: pageReq)
@@ -201,9 +201,9 @@ class CaptivePortalService: ObservableObject {
             self.lastError = nil
         }
 
-        // POST logout naar ZyWall in achtergrond.
+        // POST logout naar de Captive Portal op de achtergrond.
         // Cookies worden PAS gewist nadat het verzoek verstuurd is,
-        // zodat de ZyWall de sessie herkent en correct uitlogt.
+        // zodat de Captive Portal de sessie herkent en correct uitlogt.
         return Task.detached { [weak self] in
             let outcome = await Self.sendLogout(session: session, gwAddr: gw, mpIdx: mp,
                                                 profile: profile, timeout: timeout)
@@ -511,11 +511,11 @@ class CaptivePortalService: ObservableObject {
         let ns = error as NSError
         switch ns.code {
         case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost:
-            return String(localized: "Cannot reach \(url). Check that the URL is correct, the ZyWall is reachable, and that HTTP/HTTPS and the port number are right.")
+            return String(localized: "Cannot reach \(url). Check that the URL is correct, the Captive Portal is reachable, and that HTTP/HTTPS and the port number are right.")
         case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed:
             return String(localized: "Host name not found: \(url)\nTip: use the IP address instead of a host name.")
         case NSURLErrorTimedOut:
-            return String(localized: "Connection timed out. Is the ZyWall reachable at this address?")
+            return String(localized: "Connection timed out. Is the Captive Portal reachable at this address?")
         case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted:
             return String(localized: "TLS error: \(ns.localizedDescription)\nTip: check that HTTPS is correct, or use HTTP.")
         case NSURLErrorCannotConnectToHost:

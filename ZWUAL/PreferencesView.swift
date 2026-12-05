@@ -10,7 +10,7 @@ struct PreferencesView: View {
     // The stored password is never loaded into the form: it can only be replaced.
     // An empty field means "keep the stored password".
     @State private var password    = ""
-    private let hasStoredPassword  = KeychainHelper.hasPassword(forKey: "zyWallPassword")
+    private let hasStoredPassword  = KeychainHelper.hasPassword(forKey: "captivePortalPassword")
     @State private var showPassword = false
     @State private var status: Status = .idle
     @State private var certStatus: CaptivePortalService.CertificateStatus?
@@ -445,10 +445,9 @@ struct PreferencesView: View {
         }
         UserDefaults.standard.set(loginURL, forKey: DefaultsKey.loginURL)
         UserDefaults.standard.set(username, forKey: DefaultsKey.username)
-        UserDefaults.standard.removeObject(forKey: DefaultsKey.legacyKeepAliveURL) // legacy setting, no longer used
         profile.save()   // used from the next login on
         if !password.isEmpty {
-            KeychainHelper.save(password: password, forKey: "zyWallPassword")
+            KeychainHelper.save(password: password, forKey: "captivePortalPassword")
         }
         service.loginError = nil   // new credentials: the old rejection no longer applies
         status = .saved

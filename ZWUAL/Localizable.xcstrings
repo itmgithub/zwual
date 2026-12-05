@@ -72,12 +72,12 @@
         }
       }
     },
-    "Cannot reach %@. Check that the URL is correct, the ZyWall is reachable, and that HTTP/HTTPS and the port number are right.": {
+    "Cannot reach %@. Check that the URL is correct, the Captive Portal is reachable, and that HTTP/HTTPS and the port number are right.": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kan %@ niet bereiken. Controleer of de URL correct is, de ZyWall bereikbaar is, en of HTTP/HTTPS en poortnummer kloppen."
+            "value": "Kan %@ niet bereiken. Controleer of de URL correct is, de Captive Portal bereikbaar is, en of HTTP/HTTPS en poortnummer kloppen."
           }
         }
       }
@@ -152,12 +152,12 @@
         }
       }
     },
-    "Connection timed out. Is the ZyWall reachable at this address?": {
+    "Connection timed out. Is the Captive Portal reachable at this address?": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verbinding verlopen (timeout). Is de ZyWall op dit adres bereikbaar?"
+            "value": "Verbinding verlopen (timeout). Is de Captive Portal op dit adres bereikbaar?"
           }
         }
       }

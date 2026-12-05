@@ -148,7 +148,7 @@ with BSD 3-Clause (see [LICENSE](LICENSE)).
 
 ```
 ZWUAL/
-├── ZyWallAgentApp.swift      @main entry point; declares no windows
+├── CaptivePortalAgentApp.swift @main entry point; declares no windows
 ├── AppDelegate.swift         Creates the service and the status bar controller
 ├── StatusBarController.swift Menu bar icon, clicks, context menu, panels
 ├── PreferencesView.swift     SwiftUI settings form (incl. certificate UI)
@@ -181,7 +181,7 @@ ZWUAL is an AppKit menu bar app with a SwiftUI UI for its two windows, built
 around one service object.
 
 ```
-ZyWallAgentApp (@main, SwiftUI App)
+CaptivePortalAgentApp (@main, SwiftUI App)
   └── AppDelegate (NSApplicationDelegate)
         ├── CaptivePortalService (ObservableObject)  ← single source of truth
         │     ├── URLSession + CertificateTrustDelegate
@@ -196,7 +196,7 @@ ZyWallAgentApp (@main, SwiftUI App)
 
 ### Responsibilities
 
-- **`ZyWallAgentApp`**: the SwiftUI `App`. Its only scene is an empty
+- **`CaptivePortalAgentApp`**: the SwiftUI `App`. Its only scene is an empty
   `Settings { EmptyView() }`, so SwiftUI opens no windows. All real setup
   happens in `AppDelegate`, connected through `@NSApplicationDelegateAdaptor`.
 - **`AppDelegate`**: sets the activation policy to `.accessory` (no Dock icon,
@@ -407,13 +407,12 @@ self-signed certificates before the delegate runs (error `-1200` / `-9802`).
 
 | What | Where | Key |
 |------|-------|-----|
-| Login URL | `UserDefaults.standard` | `zyWallURL` |
-| Username | `UserDefaults.standard` | `zyWallUsername` |
-| Password | Keychain, generic password; service = bundle identifier | account `zyWallPassword` |
+| Login URL | `UserDefaults.standard` | `captivePortalURL` |
+| Username | `UserDefaults.standard` | `captivePortalUsername` |
+| Password | Keychain, generic password; service = bundle identifier | account `captivePortalPassword` |
 | Accepted certificates | `UserDefaults.standard`, `[host: fingerprint]` | `acceptedCertificates` |
 | Portal profile (URLs, bodies and rules) | `UserDefaults.standard`, JSON `Data`; absent = defaults | `portalProfile` |
 | Portal tab shown | `UserDefaults.standard`, `Bool` | `showPortalSettings` |
-| *(legacy)* Keepalive URL | removed on every save | `zyWallKeepAliveURL` |
 
 The settings form **never loads the stored password**. It only asks
 `KeychainHelper.hasPassword(forKey:)`, which checks that the item exists without
