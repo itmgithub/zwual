@@ -4,12 +4,12 @@ import Combine
 
 class StatusBarController: NSObject {
     private var statusItem: NSStatusItem
-    private let service: ZyWallService
+    private let service: CaptivePortalService
     private var cancellables = Set<AnyCancellable>()
     private var preferencesWindow: NSWindow?
     private var aboutWindow: NSWindow?
 
-    init(service: ZyWallService) {
+    init(service: CaptivePortalService) {
         self.service = service
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()

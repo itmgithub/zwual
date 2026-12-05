@@ -1,7 +1,7 @@
 import AppKit
 
 class AppDelegate: NSObject, NSApplicationDelegate {
-    let zyWallService = ZyWallService()
+    let captivePortalService = CaptivePortalService()
     var statusBarController: StatusBarController?
 
     /// Maximum time quitting waits for the firewall to confirm the logout.
@@ -9,14 +9,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        statusBarController = StatusBarController(service: zyWallService)
+        statusBarController = StatusBarController(service: captivePortalService)
     }
 
     /// Delays quitting until the logout request has been sent, so the firewall
     /// session really ends instead of lingering until its own timeout.
     /// Covers every way of quitting: the menu, ⌘Q, system logout and shutdown.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard zyWallService.hasActiveSession else { return .terminateNow }
+        guard captivePortalService.hasActiveSession else { return .terminateNow }
 
         var replied = false
         let finish = {
@@ -25,7 +25,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             sender.reply(toApplicationShouldTerminate: true)
         }
 
-        let logout = zyWallService.logout(timeout: logoutTimeoutOnQuit)
+        let logout = captivePortalService.logout(timeout: logoutTimeoutOnQuit)
         Task { @MainActor in
             await logout.value
             finish()

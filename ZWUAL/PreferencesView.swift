@@ -1,21 +1,30 @@
 import SwiftUI
+import AppKit
 
 struct PreferencesView: View {
-    @EnvironmentObject var service: ZyWallService
+    @EnvironmentObject var service: CaptivePortalService
     var onClose: (() -> Void)? = nil
 
-    @State private var loginURL    = UserDefaults.standard.string(forKey: "zyWallURL") ?? ""
-    @State private var username    = UserDefaults.standard.string(forKey: "zyWallUsername") ?? ""
+    @State private var loginURL    = UserDefaults.standard.string(forKey: DefaultsKey.loginURL) ?? ""
+    @State private var username    = UserDefaults.standard.string(forKey: DefaultsKey.username) ?? ""
     // The stored password is never loaded into the form: it can only be replaced.
     // An empty field means "keep the stored password".
     @State private var password    = ""
     private let hasStoredPassword  = KeychainHelper.hasPassword(forKey: "zyWallPassword")
     @State private var showPassword = false
     @State private var status: Status = .idle
-    @State private var certStatus: ZyWallService.CertificateStatus?
+    @State private var certStatus: CaptivePortalService.CertificateStatus?
     @State private var checkingCert = false
+    @State private var tab: Tab = .account
+    @State private var portal = PortalDraft(PortalProfile.load())
+    @State private var portalNotice: String?
+    // The Portal tab is for administrators: hidden until the shield is clicked 7 times.
+    @State private var showPortal = UserDefaults.standard.bool(forKey: DefaultsKey.showPortalSettings)
+    @State private var shieldClicks = 0
+    @State private var lastShieldClick = Date.distantPast
 
     enum Status { case idle, saved, error(String) }
+    enum Tab: Hashable { case account, portal }
 
     var canSave: Bool {
         !loginURL.isEmpty && !username.isEmpty && (!password.isEmpty || hasStoredPassword)
@@ -31,17 +40,80 @@ struct PreferencesView: View {
                 Image(systemName: "shield.fill")
                     .foregroundColor(.orange)
                     .font(.title2)
+                    .contentShape(Rectangle())
+                    .onTapGesture { shieldClicked() }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: "ZWUAL")
                         .font(.headline)
-                    Text("ZyWall User Agent — Login")
+                    Text("Zero Web User Agent — Login")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
             }
 
+            if showPortal {
+                Picker(selection: $tab) {
+                    Text("Account").tag(Tab.account)
+                    Text("Portal").tag(Tab.portal)
+                } label: { EmptyView() }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .frame(maxWidth: .infinity)
+            } else {
+                Divider()
+            }
+
+            if showPortal && tab == .portal {
+                portalTab
+            } else {
+                accountTab
+            }
+
+            if let loginError = service.loginError {
+                Label(loginError, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundColor(.red)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if case .error(let msg) = status {
+                Label(msg, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundColor(.red)
+                    .font(.caption)
+            }
+
             Divider()
 
+            HStack {
+                // Connection status badge
+                connectionBadge
+
+                Spacer()
+
+                Button("Cancel") { onClose?() }
+
+                Button("Save") { save() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSave)
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .onAppear { certStatus = initialCertStatus() }
+        .onChange(of: loginURL) { _, _ in certStatus = initialCertStatus() }
+        .onChange(of: service.untrustedCertificate) { _, cert in
+            if let cert {
+                certStatus = .untrusted(cert)
+                tab = .account
+            }
+        }
+    }
+
+    // MARK: - Account tab
+
+    private var accountTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
                     Text("Login URL:")
@@ -98,41 +170,135 @@ struct PreferencesView: View {
             if case .untrusted(let cert)? = certStatus {
                 untrustedCertificateBox(cert)
             }
+        }
+    }
 
-            if let loginError = service.loginError {
-                Label(loginError, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundColor(.red)
-                    .font(.caption)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    // MARK: - Portal tab
 
-            if case .error(let msg) = status {
-                Label(msg, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundColor(.red)
-                    .font(.caption)
+    private var portalTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Only change these if your firewall's portal works differently. Relative URLs are resolved against the gateway address found on the login page. In the URLs and bodies, {username}, {password} and {mp_idx} (the portal index) are filled in.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
+                urlRow("Login (POST):", text: $portal.loginPath, placeholder: PortalProfile.default.loginPath)
+                urlRow("Login body:", text: $portal.loginBody, placeholder: PortalProfile.default.loginBody)
+                urlRow("Keepalive:", text: $portal.keepAlivePath, placeholder: PortalProfile.default.keepAlivePath)
+                urlRow("Logout (POST):", text: $portal.logoutPath, placeholder: PortalProfile.default.logoutPath)
+                urlRow("Logout body:", text: $portal.logoutBody, placeholder: PortalProfile.default.logoutBody)
             }
 
             Divider()
 
-            HStack {
-                // Connection status badge
-                connectionBadge
+            Text("Recognition rules, one per line: status:401 (or 4xx), url:redirect.cgi (part of the final URL), or a text on the page. Your rules are checked first, and failure rules win; when no rule decides, ZWUAL's built-in detection is used. zwual-probe shows which rules fit your firewall.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
-                Spacer()
+            Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
+                GridRow {
+                    Color.clear.frame(width: 1, height: 1)
+                    Text("Succeeded when").font(.caption).foregroundColor(.secondary)
+                    Text("Failed when").font(.caption).foregroundColor(.secondary)
+                }
+                ruleRow("Login:", success: $portal.loginSuccess, failure: $portal.loginFailure)
+                ruleRow("Keepalive:", success: $portal.sessionActive, failure: $portal.sessionExpired)
+                ruleRow("Logout:", success: $portal.logoutSuccess, failure: $portal.logoutFailure)
+            }
 
-                Button("Cancel") { onClose?() }
+            let invalid = portal.profile.invalidRules
+            if !invalid.isEmpty {
+                Label(String(localized: "Not a valid rule, ignored: \(invalid.joined(separator: ", "))"),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-                Button("Save") { save() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canSave)
+            HStack(spacing: 8) {
+                Button("Copy profile") { copyProfile() }
+                    .help("Copies the portal settings as JSON, for zwual-probe --profile -")
+                Button("Paste profile") { pasteProfile() }
+                    .help("Replaces the portal settings with JSON from the clipboard, e.g. from zwual-probe --print-profile")
+                Button("Restore defaults") {
+                    portal = PortalDraft(.default)
+                    portalNotice = nil
+                }
+                .disabled(portal.profile.isDefault)
+                Spacer(minLength: 0)
+                if let portalNotice {
+                    Text(portalNotice)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
         }
-        .padding(20)
-        .frame(width: 480)
-        .onAppear { certStatus = initialCertStatus() }
-        .onChange(of: loginURL) { _, _ in certStatus = initialCertStatus() }
-        .onChange(of: service.untrustedCertificate) { _, cert in
-            if let cert { certStatus = .untrusted(cert) }
+    }
+
+    private func urlRow(_ label: LocalizedStringKey, text: Binding<String>, placeholder: String) -> some View {
+        GridRow {
+            Text(label)
+                .gridColumnAlignment(.trailing)
+                .foregroundColor(.secondary)
+            TextField(String(placeholder), text: text)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(.body, design: .monospaced))
+        }
+    }
+
+    private func ruleRow(_ label: LocalizedStringKey, success: Binding<String>, failure: Binding<String>) -> some View {
+        GridRow {
+            Text(label)
+                .gridColumnAlignment(.trailing)
+                .foregroundColor(.secondary)
+                .padding(.top, 4)
+            ruleEditor(success)
+            ruleEditor(failure)
+        }
+    }
+
+    private func ruleEditor(_ text: Binding<String>) -> some View {
+        TextEditor(text: text)
+            .font(.system(.caption, design: .monospaced))
+            .scrollContentBackground(.hidden)
+            .padding(4)
+            .frame(height: 52)
+            .background(Color(nsColor: .textBackgroundColor))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(nsColor: .separatorColor)))
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+    }
+
+    /// Seven clicks on the shield, each within 1.5 s of the previous one, show or
+    /// hide the Portal tab. The choice is remembered.
+    private func shieldClicked() {
+        let now = Date()
+        shieldClicks = now.timeIntervalSince(lastShieldClick) < 1.5 ? shieldClicks + 1 : 1
+        lastShieldClick = now
+        guard shieldClicks >= 7 else { return }
+        shieldClicks = 0
+        showPortal.toggle()
+        UserDefaults.standard.set(showPortal, forKey: DefaultsKey.showPortalSettings)
+        tab = showPortal ? .portal : .account
+    }
+
+    private func copyProfile() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(portal.profile.json, forType: .string)
+        portalNotice = String(localized: "Copied")
+    }
+
+    private func pasteProfile() {
+        guard let text = NSPasteboard.general.string(forType: .string) else {
+            portalNotice = String(localized: "The clipboard contains no text")
+            return
+        }
+        do {
+            portal = PortalDraft(try PortalProfile.fromJSON(text))
+            portalNotice = String(localized: "Pasted — click Save to use it")
+        } catch {
+            portalNotice = String(localized: "The clipboard does not contain a valid profile")
         }
     }
 
@@ -142,7 +308,7 @@ struct PreferencesView: View {
         URL(string: loginURL)?.host?.lowercased()
     }
 
-    private func initialCertStatus() -> ZyWallService.CertificateStatus? {
+    private func initialCertStatus() -> CaptivePortalService.CertificateStatus? {
         if let cert = service.untrustedCertificate { return .untrusted(cert) }
         if let host = loginHost, CertificateTrustStore.acceptedFingerprint(forHost: host) != nil {
             return .accepted(nil)
@@ -261,14 +427,86 @@ struct PreferencesView: View {
             status = .error(String(localized: "The login URL is not valid"))
             return
         }
-        UserDefaults.standard.set(loginURL, forKey: "zyWallURL")
-        UserDefaults.standard.set(username, forKey: "zyWallUsername")
-        UserDefaults.standard.removeObject(forKey: "zyWallKeepAliveURL") // legacy setting, no longer used
+        let profile = portal.profile
+        guard let gw = URL(string: "https://gateway"),
+              profile.loginURL(gwAddr: gw, mpIdx: "0") != nil,
+              profile.keepAliveURL(gwAddr: gw, mpIdx: "0") != nil
+        else {
+            showPortal = true
+            tab = .portal
+            status = .error(String(localized: "The login and keepalive URLs in Portal must not be empty"))
+            return
+        }
+        guard profile.loginBodyHasPassword else {
+            showPortal = true
+            tab = .portal
+            status = .error(String(localized: "The login body in Portal must contain {password}"))
+            return
+        }
+        UserDefaults.standard.set(loginURL, forKey: DefaultsKey.loginURL)
+        UserDefaults.standard.set(username, forKey: DefaultsKey.username)
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.legacyKeepAliveURL) // legacy setting, no longer used
+        profile.save()   // used from the next login on
         if !password.isEmpty {
             KeychainHelper.save(password: password, forKey: "zyWallPassword")
         }
         service.loginError = nil   // new credentials: the old rejection no longer applies
         status = .saved
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.onClose?() }
+    }
+}
+
+// MARK: - Portal draft
+
+/// The portal profile as the form edits it: rules as one text per list, so typing a
+/// new line is not undone by converting back and forth on every keystroke.
+private struct PortalDraft {
+    var loginPath: String
+    var loginBody: String
+    var keepAlivePath: String
+    var logoutPath: String
+    var logoutBody: String
+    var loginSuccess: String
+    var loginFailure: String
+    var sessionActive: String
+    var sessionExpired: String
+    var logoutSuccess: String
+    var logoutFailure: String
+
+    init(_ p: PortalProfile) {
+        loginPath      = p.loginPath
+        loginBody      = p.loginBody
+        keepAlivePath  = p.keepAlivePath
+        logoutPath     = p.logoutPath
+        logoutBody     = p.logoutBody
+        loginSuccess   = p.loginSuccess.joined(separator: "\n")
+        loginFailure   = p.loginFailure.joined(separator: "\n")
+        sessionActive  = p.sessionActive.joined(separator: "\n")
+        sessionExpired = p.sessionExpired.joined(separator: "\n")
+        logoutSuccess  = p.logoutSuccess.joined(separator: "\n")
+        logoutFailure  = p.logoutFailure.joined(separator: "\n")
+    }
+
+    var profile: PortalProfile {
+        var p = PortalProfile()
+        p.loginPath      = loginPath.trimmingCharacters(in: .whitespaces)
+        p.loginBody      = loginBody.trimmingCharacters(in: .whitespaces)
+        p.keepAlivePath  = keepAlivePath.trimmingCharacters(in: .whitespaces)
+        p.logoutPath     = logoutPath.trimmingCharacters(in: .whitespaces)
+        p.logoutBody     = logoutBody.trimmingCharacters(in: .whitespaces)
+        p.loginSuccess   = Self.lines(loginSuccess)
+        p.loginFailure   = Self.lines(loginFailure)
+        p.sessionActive  = Self.lines(sessionActive)
+        p.sessionExpired = Self.lines(sessionExpired)
+        p.logoutSuccess  = Self.lines(logoutSuccess)
+        p.logoutFailure  = Self.lines(logoutFailure)
+        return p
+    }
+
+    /// Non-empty lines that are not comments (`#`).
+    private static func lines(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
     }
 }

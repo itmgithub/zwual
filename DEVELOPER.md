@@ -4,7 +4,7 @@ This guide is for developers who want to understand, build or change ZWUAL.
 For what the app does from a user's point of view, read [README.md](README.md)
 first.
 
-ZWUAL is small (about 1,100 lines of Swift in 8 files), has no third-party
+ZWUAL is small (about 1,400 lines of Swift in 9 files), has no third-party
 dependencies and no build scripts. You can read all of it in an hour; this
 document tells you where to start and what is not obvious from the code.
 
@@ -58,24 +58,63 @@ CI, mark the scheme as *Shared* in Xcode and commit it.
 ### zwual-probe (command-line tool)
 
 `Tools/zwual-probe` checks a firewall with **the app's own code**
-(`ZyWallService`, `CertificateTrust`) and prints what it finds and what the app
+(`CaptivePortalService`, `CertificateTrust`) and prints what it finds and what the app
 would conclude. Use it when a firmware behaves differently than expected.
 
 ```sh
 Tools/build-probe.sh                                   # builds Tools/zwual-probe/zwual-probe
 Tools/zwual-probe/zwual-probe https://<firewall>/      # harmless GETs only
 Tools/zwual-probe/zwual-probe https://<firewall>/ --user alice --dump /tmp/fw
+pbpaste | Tools/zwual-probe/zwual-probe https://<firewall>/ --profile - --print-profile
 ```
+
+`--profile FILE` (or `-` for stdin) uses a portal profile: the JSON that
+*Settings → Portal → Copy profile* puts on the clipboard. Without it the probe
+uses the built-in defaults. `--print-profile` prints the profile at the end,
+ready for *Paste profile*.
+
+In step 1 the probe reads the login form on the page: the names of the user
+and password fields, the form's `action` and any hidden fields. If the field
+names differ from the login body, it renames them in the profile (the login
+in step 4 then uses them) and prints the profile at the end. Hidden fields are
+only shown; add them to the login body yourself if the firewall needs them.
+
+Every answer gets a `rules` line with candidate rules (`status:…`, `url:…`,
+`text:…` from the page's message or title).
+
+**Learning rules.** With `--user`, after the login the probe asks *Should this
+login have succeeded?* Only you know whether you typed the right password, so
+that answer decides where the signals go:
+
+- **n** → `loginFailure` gets the safe failure signals of the answer: an error
+  status (≥ 400), a non-zero `error_num`, the page's message (`redfont`), or a
+  short plain-text body. Status 200, titles and page names are never used as
+  failure rules, since a successful answer can have them too.
+- **y** → `loginSuccess` gets the final page (only after a redirect), title or
+  message, but only those that do **not** also match a page without a session
+  (step 1 and 3). The keepalive answers before and after login give
+  `sessionExpired` / `sessionActive` rules in the same way, and if the session
+  is really gone after the logout, the logout answer gives `logoutSuccess`.
+  Plain-text bodies are never success rules: they often hold a changing value
+  (remaining time), and a success rule that stops matching breaks every login.
+
+Nothing is added when a rule in that list already recognises the answer. When
+rules were added, the profile is printed at the end. Typical use: run once with
+a wrong password, then again with the right one and the printed profile
+(`--profile file.json`), and paste the final profile into Settings. Without a
+terminal (no `/dev/tty`) the question is skipped.
 
 It shows, in four steps:
 1. the login page: redirects, final URL, page type (model, login form,
-   message, `error_num`), and the `gw_addr` / `mp_idx` the app would use;
+   message, `error_num`), the `gw_addr` / `mp_idx` the app would use, and the
+   login, keepalive and logout URLs that follow from the profile;
 2. the TLS certificate per host: trusted by macOS or not, subject, SHA-256;
 3. `weblogin.cgi` and the keepalive URL **without** a session (the keepalive
    must be judged "expired" here, or the app cannot detect expiry);
 4. with `--user`: a real login (password asked without echo), the app's
-   verdict, one keepalive (must be "active") and a logout (skip with
-   `--no-logout`).
+   verdict, one keepalive (must be "active"), a logout with its verdict, and a
+   keepalive after the logout (must be "expired"; skip both with
+   `--no-logout`). Which profile rules matched is shown at each step.
 
 `--dump DIR` saves every received page, with the request in a comment on the
 first line. Those pages can contain user names; do not publish them.
@@ -114,7 +153,8 @@ ZWUAL/
 ├── StatusBarController.swift Menu bar icon, clicks, context menu, panels
 ├── PreferencesView.swift     SwiftUI settings form (incl. certificate UI)
 ├── AboutView.swift           SwiftUI About window and license popover
-├── ZyWallService.swift       Login / keepalive / logout, connection state
+├── CaptivePortalService.swift Login / keepalive / logout, connection state, verdicts
+├── PortalProfile.swift       Configurable URLs and recognition rules, DefaultsKey
 ├── CertificateTrust.swift    TLS trust decisions and accepted-certificate store
 ├── KeychainHelper.swift      Password storage in the Keychain
 ├── Localizable.xcstrings     UI strings, English source + Dutch
@@ -143,7 +183,7 @@ around one service object.
 ```
 ZyWallAgentApp (@main, SwiftUI App)
   └── AppDelegate (NSApplicationDelegate)
-        ├── ZyWallService (ObservableObject)  ← single source of truth
+        ├── CaptivePortalService (ObservableObject)  ← single source of truth
         │     ├── URLSession + CertificateTrustDelegate
         │     ├── KeychainHelper / UserDefaults
         │     └── keepalive Task
@@ -163,7 +203,7 @@ ZyWallAgentApp (@main, SwiftUI App)
   together with `LSUIElement` in Info.plist), creates the service and the
   status bar controller, and delays quitting until the logout is done (see
   [section 8](#8-concurrency-and-threading)).
-- **`ZyWallService`**: all networking and connection state. It knows nothing
+- **`CaptivePortalService`**: all networking and connection state. It knows nothing
   about the UI. It publishes `state`, `lastError` and `untrustedCertificate`.
 - **`StatusBarController`**: all AppKit UI. It subscribes to the service with
   Combine, redraws the icon when `state` changes, opens Settings when
@@ -176,7 +216,7 @@ ZyWallAgentApp (@main, SwiftUI App)
 
 ### Connection state machine
 
-`ConnectionState` (in `ZyWallService.swift`) drives the icon and the left-click
+`ConnectionState` (in `CaptivePortalService.swift`) drives the icon and the left-click
 action:
 
 ```
@@ -218,14 +258,51 @@ in the others.
 ## 5. The firewall protocol
 
 ZWUAL imitates the firewall's own captive-portal web page. All of this lives in
-`ZyWallService.login()`, `startKeepAlive()` and `logout()`.
+`CaptivePortalService.login()`, `startKeepAlive()` and `logout()`.
 
 | Step       | Request | Notes |
 |------------|---------|-------|
 | Discover   | `GET {login URL}` (follows redirects) | The final URL normally has `gw_addr` and `mp_idx` query parameters. Without them, `gw_addr` = scheme + host + port of the login URL and `mp_idx` = `0`. |
-| Login      | `POST {gw_addr}/weblogin.cgi`, form body `username`, `password`, `mp_idx` | Judged by `evaluateLoginResponse(finalURL:statusCode:html:)`, see below. |
-| Keepalive  | `GET {gw_addr}/access.cgi?callback=getTimes`, every 30 s | `isSessionExpired`: HTTP 401/403, a body containing `"-1"` or `=-1`, a redirect away from `access.cgi` (USG FLEX sends you to `redirect.cgi`), or the login form → session expired → state `disconnected`. Network errors are ignored until the next try. |
-| Logout     | `POST {gw_addr}/setuser.cgi?external`, body `perform=logout&mp_idx=…` | Fire-and-forget. Cookies are cleared **after** the request, because the firewall identifies the session by cookie. |
+| Login      | `POST {gw_addr}/weblogin.cgi`, form body `username={username}&password={password}&mp_idx={mp_idx}` | Judged by `evaluateLogin(_:profile:)`, see below. |
+| Keepalive  | `GET {gw_addr}/access.cgi?callback=getTimes`, every 30 s | HTTP 401/403 or a body containing `"-1"` or `=-1` (default `sessionExpired` rules), a redirect away from `access.cgi` (USG FLEX sends you to `redirect.cgi`), or the login form (built in) → session expired → state `disconnected`. Network errors are ignored until the next try. |
+| Logout     | `POST {gw_addr}/setuser.cgi?external`, body `perform=logout&mp_idx=…` | Cookies are cleared **after** the request, because the firewall identifies the session by cookie. The answer is only judged when the profile has logout rules (see below). |
+
+The URLs and the login and logout bodies above are the defaults of the
+**portal profile** (`PortalProfile`, *Settings → Portal*). The profile is read
+at login and kept for the whole session. Relative URLs are resolved by
+`PortalProfile.resolve` against `gw_addr` (treated as a directory, a leading
+`/` is ignored); absolute URLs are used as is. `{mp_idx}` is filled in in URLs
+and bodies, `{username}` and `{password}` in the login body, all form-encoded,
+by `PortalProfile.fill`: one pass, so a password that contains `{password}`
+is not expanded again. Change the login body for firmware with other field
+names, or to add fields the portal's own form sends. Settings refuses a login
+body without `{password}`.
+
+**The Portal tab is hidden** for ordinary users: clicking the shield in the
+top-left of Settings 7 times (each click within 1.5 s of the last) shows it,
+and 7 more clicks hide it again. The choice is stored in `showPortalSettings`.
+A hidden tab does not switch the profile off: a custom profile stays in use.
+
+**Profile rules come first.** Each step has a success and a failure list of
+`ResponseRule`s (`status:401`, `status:4xx`, `url:…`, `text:…` or plain text;
+case-insensitive *contains*). The verdict functions in `CaptivePortalService`
+(`evaluateLogin`, `isSessionExpired(_:keepAliveURL:profile:)`,
+`evaluateLogout`) all work the same way:
+
+1. a failure rule matches → failed (for a login, the built-in message is used
+   if the built-in detection also rejects, since it is more specific);
+2. a success rule matches → success, even when the built-in detection disagrees;
+3. there are success rules but none matched → failed;
+4. no rules decide → the built-in detection above. For logout there is none:
+   the result is `unknown`, treated as success.
+
+Every check that can be written as a rule (status codes, texts) is a
+**default rule** in `PortalProfile`, not code, so the Portal tab shows it.
+Missing keys in a profile JSON get these defaults; an empty list (`[]`)
+really means "no rules".
+
+A logout judged *failed* sets state `failed` (gray icon) with the reason in
+`lastError`, because the firewall may still be letting traffic through.
 
 Other details:
 
@@ -254,8 +331,13 @@ Other details:
      (`message(forDeniedText:)`);
   3. final page is `login…` or `error…` → rejected (generic message);
   4. HTTP status not 200/302 → rejected;
-  5. a known error phrase in the HTML → rejected;
-  6. otherwise → success.
+  5. otherwise → success.
+
+  Known error phrases (`login failed`, `invalid password`, …) are not in this
+  function: they are the default `loginFailure` rules of the portal profile,
+  so users see and can change them. The same goes for HTTP 401/403 and `-1` in
+  the keepalive (default `sessionExpired` rules). Only checks that a rule
+  cannot express stay built in.
 
   When adding support for other firmware, capture its login page and its
   "denied" response (`curl -k -d 'username=…&password=…' https://<fw>/weblogin.cgi`)
@@ -303,12 +385,12 @@ for every TLS connection:
 3. Otherwise **reject**, and record the certificate as `.untrusted(info)`.
 
 The delegate stores the decision per host. After a failed login,
-`ZyWallService` reads `rejectedCertificate` and publishes it as
+`CaptivePortalService` reads `rejectedCertificate` and publishes it as
 `untrustedCertificate`. `StatusBarController` then opens Settings, and
 `PreferencesView` shows the subject, the fingerprint and an *Accept certificate*
 button.
 
-The *Check certificate* button calls `ZyWallService.checkCertificate(urlString:)`.
+The *Check certificate* button calls `CaptivePortalService.checkCertificate(urlString:)`.
 It uses a **fresh ephemeral `URLSession`** with its own delegate, so a cached TLS
 session cannot hide the real certificate. The session is invalidated
 afterwards (`finishTasksAndInvalidate`); without that, the session keeps its
@@ -329,6 +411,8 @@ self-signed certificates before the delegate runs (error `-1200` / `-9802`).
 | Username | `UserDefaults.standard` | `zyWallUsername` |
 | Password | Keychain, generic password; service = bundle identifier | account `zyWallPassword` |
 | Accepted certificates | `UserDefaults.standard`, `[host: fingerprint]` | `acceptedCertificates` |
+| Portal profile (URLs, bodies and rules) | `UserDefaults.standard`, JSON `Data`; absent = defaults | `portalProfile` |
+| Portal tab shown | `UserDefaults.standard`, `Bool` | `showPortalSettings` |
 | *(legacy)* Keepalive URL | removed on every save | `zyWallKeepAliveURL` |
 
 The settings form **never loads the stored password**. It only asks
@@ -341,15 +425,15 @@ not be readable from the UI.
 macOS can show a Keychain prompt every time the password is read (for example
 after every rebuild with a different signature).
 
-The keys are string literals at the point of use. If you add more settings,
-collect them in one place (for example a `enum DefaultsKey`) instead of adding
-more literals.
+The `UserDefaults` keys are in `enum DefaultsKey` (`PortalProfile.swift`); add
+new ones there. `PortalProfile` decodes field by field, so a JSON with missing
+keys (older version, hand-written) keeps the defaults for those keys.
 
 ---
 
 ## 8. Concurrency and threading
 
-- `ZyWallService` is **not** `@MainActor`. Its network code runs in `async`
+- `CaptivePortalService` is **not** `@MainActor`. Its network code runs in `async`
   functions on background executors. **Every write to a `@Published` property
   must happen on the main thread.** Use `setState(_:error:)` (which uses
   `MainActor.run`), `await MainActor.run { … }`, or `DispatchQueue.main.async`.
@@ -370,7 +454,7 @@ more literals.
   `present(_:)`). This avoids a SwiftUI/AppKit layout-recursion warning.
 
 The project uses Swift 5 language mode. Moving to Swift 6 strict concurrency
-will mean making `ZyWallService` `@MainActor` (or an actor) and marking the
+will mean making `CaptivePortalService` `@MainActor` (or an actor) and marking the
 delegate `Sendable`. That is a good next step, but not needed today.
 
 ---
@@ -411,7 +495,7 @@ known regions.
 
 | Pattern | Where | Why |
 |---------|-------|-----|
-| **Observable service / single source of truth** | `ZyWallService` (`ObservableObject` + `@Published`) | The SwiftUI views and the AppKit controller all read the same state. |
+| **Observable service / single source of truth** | `CaptivePortalService` (`ObservableObject` + `@Published`) | The SwiftUI views and the AppKit controller all read the same state. |
 | **Observer (Combine)** | `StatusBarController.observeState()` | AppKit code reacts to state changes without the service knowing about the UI. |
 | **State machine (enum)** | `ConnectionState` | One enum drives the icon color and the left-click action; impossible states cannot exist. |
 | **Delegate** | `AppDelegate`, `CertificateTrustDelegate`, `NSWindowDelegate` on `StatusBarController` | Standard Cocoa hooks for app life cycle, TLS challenges and window closing. |
@@ -465,17 +549,21 @@ There is no linter configuration. Follow the existing code:
 2. Add a `GridRow` to the `Grid` in `body`.
 3. Store it in `save()`. A secret goes to `KeychainHelper`, never to
    `UserDefaults`.
-4. Read it in `ZyWallService`. Add the key to the table in
+4. Read it in `CaptivePortalService`. Add the key to the table in
    [section 7](#7-persistence).
 5. Build and translate the new strings.
 
 **Support a different firmware response**
 - New `error_num` code → add a case to `message(forErrorNum:)`.
-- Different error text without a code → extend the `markers` list in
-  `evaluateLoginResponse`.
-- Different expiry signal → extend the check in `sendKeepAlive`.
-- Different endpoints → `login()` / `logout()`; keep the protocol table in
-  [section 5](#5-the-firewall-protocol) up to date.
+- Different error text without a code → add it to the default
+  `loginFailure` rules in `PortalProfile`.
+- Different expiry text or status → add it to the default `sessionExpired` rules;
+  other expiry signals → `isSessionExpired(statusCode:body:finalURL:expectedPage:)`.
+- Different endpoints → change the defaults in `PortalProfile`; keep the
+  protocol table in [section 5](#5-the-firewall-protocol) up to date.
+- For a single firewall, none of this needs code: users can set URLs and
+  rules in *Settings → Portal*. Change the built-in detection only for
+  behavior that many firmware versions share.
 
 **Add a context-menu item**
 Add an `NSMenuItem` in `StatusBarController.showContextMenu()`, with
@@ -510,7 +598,7 @@ The menu bar icon is separate: it is drawn in
   `ZWUAL.entitlements`, and App Review will ask why.
 - **ATS keys:** see [section 6](#6-certificate-trust). Do not add
   `NSAllowsLocalNetworking`.
-- **No automated tests.** `ZyWallService.evaluateLoginResponse` (a pure
+- **No automated tests.** `CaptivePortalService.evaluateLoginResponse` (a pure
   `static` function, written to be testable), `extractGwAddr` and
   `CertificateTrustDelegate` are the best candidates for unit tests. A unit-test target would need to be added
   to the project first.

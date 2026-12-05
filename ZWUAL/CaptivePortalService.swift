@@ -8,7 +8,7 @@ enum ConnectionState {
     case failed
 }
 
-class ZyWallService: ObservableObject {
+class CaptivePortalService: ObservableObject {
     @Published var state: ConnectionState = .disconnected
     @Published var lastError: String?
     /// Set when the last login failed because the server's certificate is not trusted.
@@ -23,10 +23,13 @@ class ZyWallService: ObservableObject {
     // Bewaard na het ophalen van de login-pagina
     private var gwAddr: URL?
     private var mpIdx: String = "0"
+    /// The portal profile of the current session, read at login, so a change in
+    /// Settings does not change the URLs of a session that is already running.
+    private var profile = PortalProfile.default
 
     var isConfigured: Bool {
-        let url  = UserDefaults.standard.string(forKey: "zyWallURL") ?? ""
-        let user = UserDefaults.standard.string(forKey: "zyWallUsername") ?? ""
+        let url  = UserDefaults.standard.string(forKey: DefaultsKey.loginURL) ?? ""
+        let user = UserDefaults.standard.string(forKey: DefaultsKey.username) ?? ""
         let pass = KeychainHelper.getPassword(forKey: "zyWallPassword") ?? ""
         return !url.isEmpty && !user.isEmpty && !pass.isEmpty
     }
@@ -48,8 +51,8 @@ class ZyWallService: ObservableObject {
 
     func login() async {
         guard
-            let loginURLString = UserDefaults.standard.string(forKey: "zyWallURL"), !loginURLString.isEmpty,
-            let username = UserDefaults.standard.string(forKey: "zyWallUsername"), !username.isEmpty,
+            let loginURLString = UserDefaults.standard.string(forKey: DefaultsKey.loginURL), !loginURLString.isEmpty,
+            let username = UserDefaults.standard.string(forKey: DefaultsKey.username), !username.isEmpty,
             let password = KeychainHelper.getPassword(forKey: "zyWallPassword"), !password.isEmpty,
             let loginURL = URL(string: loginURLString)
         else {
@@ -57,6 +60,7 @@ class ZyWallService: ObservableObject {
             return
         }
 
+        let profile = PortalProfile.load()
         await setState(.connecting, error: nil)
         trustDelegate.reset()
         await MainActor.run {
@@ -75,13 +79,21 @@ class ZyWallService: ObservableObject {
             let resolvedGwAddr = Self.extractGwAddr(from: pageResponse, fallback: loginURL)
             let resolvedMpIdx  = Self.extractQueryParam("mp_idx", from: pageResponse) ?? "0"
 
+            guard let postURL      = profile.loginURL(gwAddr: resolvedGwAddr, mpIdx: resolvedMpIdx),
+                  let keepAliveURL = profile.keepAliveURL(gwAddr: resolvedGwAddr, mpIdx: resolvedMpIdx)
+            else {
+                await setState(.failed, error: String(localized: "The portal URLs in Settings are not valid"))
+                return
+            }
+
             gwAddr = resolvedGwAddr
             mpIdx  = resolvedMpIdx
+            self.profile = profile
 
-            // Stap 2: POST credentials naar {gw_addr}/weblogin.cgi
-            let loginReq = Self.makeLoginRequest(gwAddr: resolvedGwAddr, username: username,
+            // Stap 2: POST credentials naar {gw_addr}/weblogin.cgi (or the configured URL)
+            let loginReq = Self.makeLoginRequest(url: postURL, username: username,
                                                  password: password, mpIdx: resolvedMpIdx,
-                                                 referer: loginURLString)
+                                                 referer: loginURLString, profile: profile)
 
             let (responseData, httpResponse) = try await urlSession.data(for: loginReq)
             let responseHTML = String(data: responseData, encoding: .utf8) ?? ""
@@ -91,11 +103,12 @@ class ZyWallService: ObservableObject {
                 return
             }
 
-            switch Self.evaluateLoginResponse(finalURL: http.url, statusCode: http.statusCode, html: responseHTML) {
+            let answer = ProbedResponse(finalURL: http.url, statusCode: http.statusCode, body: responseHTML)
+            switch Self.evaluateLogin(answer, profile: profile) {
             case .success:
                 await setState(.connected, error: nil)
                 // Stap 3: Houd sessie levend via {gw_addr}/access.cgi?callback=getTimes
-                startKeepAlive(url: Self.keepAliveURL(gwAddr: resolvedGwAddr))
+                startKeepAlive(url: keepAliveURL)
             case .rejected(let message):
                 // Firewall said no: back to "not connected" and show the reason in Settings
                 gwAddr = nil
@@ -176,6 +189,7 @@ class ZyWallService: ObservableObject {
         // Leg gw_addr en mp_idx vast voordat we ze resetten
         let gw = gwAddr
         let mp = mpIdx
+        let profile = profile
         let session = urlSession
 
         gwAddr = nil
@@ -190,15 +204,36 @@ class ZyWallService: ObservableObject {
         // POST logout naar ZyWall in achtergrond.
         // Cookies worden PAS gewist nadat het verzoek verstuurd is,
         // zodat de ZyWall de sessie herkent en correct uitlogt.
-        return Task.detached {
-            if let gw {
-                let req = Self.makeLogoutRequest(gwAddr: gw, mpIdx: mp, timeout: timeout)
-                _ = try? await session.data(for: req)
-            }
+        return Task.detached { [weak self] in
+            let outcome = await Self.sendLogout(session: session, gwAddr: gw, mpIdx: mp,
+                                                profile: profile, timeout: timeout)
             // Cookies wissen ná het verzoek
             await MainActor.run {
                 HTTPCookieStorage.shared.cookies?.forEach { HTTPCookieStorage.shared.deleteCookie($0) }
             }
+            if case .failed(let message) = outcome { await self?.reportLogoutFailure(message) }
+        }
+    }
+
+    private static func sendLogout(session: URLSession, gwAddr: URL?, mpIdx: String,
+                                   profile: PortalProfile, timeout: TimeInterval) async -> LogoutOutcome {
+        guard let gwAddr,
+              let req = makeLogoutRequest(gwAddr: gwAddr, mpIdx: mpIdx, profile: profile, timeout: timeout),
+              let (data, response) = try? await session.data(for: req) as (Data, URLResponse),
+              let http = response as? HTTPURLResponse
+        else { return .unknown }
+        let answer = ProbedResponse(finalURL: http.url, statusCode: http.statusCode,
+                                    body: String(decoding: data, as: UTF8.self))
+        return evaluateLogout(answer, profile: profile)
+    }
+
+    /// Only the user's own logout rules can say "failed". Gray icon: the firewall may
+    /// still let traffic through; a click logs in again.
+    private func reportLogoutFailure(_ message: String) async {
+        await MainActor.run {
+            guard self.state == .disconnected else { return }
+            self.state = .failed
+            self.lastError = message
         }
     }
 
@@ -222,7 +257,8 @@ class ZyWallService: ObservableObject {
             let (data, response) = try await urlSession.data(for: req)
             if let http = response as? HTTPURLResponse {
                 let body = String(data: data, encoding: .utf8) ?? ""
-                if Self.isSessionExpired(statusCode: http.statusCode, body: body, finalURL: http.url) {
+                let answer = ProbedResponse(finalURL: http.url, statusCode: http.statusCode, body: body)
+                if Self.isSessionExpired(answer, keepAliveURL: url, profile: profile) {
                     await setState(.disconnected, error: String(localized: "Session expired — click to log in again"))
                     keepAliveTask?.cancel()
                 }
@@ -275,55 +311,104 @@ class ZyWallService: ObservableObject {
 
     // MARK: - Requests (shared with the zwual-probe CLI)
 
-    /// `POST {gw_addr}/weblogin.cgi` with the credentials.
-    static func makeLoginRequest(gwAddr: URL, username: String, password: String,
-                                 mpIdx: String, referer: String) -> URLRequest {
-        var req = URLRequest(url: gwAddr.appendingPathComponent("weblogin.cgi"))
+    /// `POST {gw_addr}/weblogin.cgi` (or the profile's login URL) with the credentials,
+    /// in the profile's login body.
+    static func makeLoginRequest(url: URL, username: String, password: String,
+                                 mpIdx: String, referer: String, profile: PortalProfile) -> URLRequest {
+        var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         req.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
         req.setValue(referer, forHTTPHeaderField: "Referer")
-        let body = "username=\(username.formEncoded)&password=\(password.formEncoded)&mp_idx=\(mpIdx)"
-        req.httpBody = body.data(using: .utf8)
+        req.httpBody = profile.loginBody(username: username, password: password, mpIdx: mpIdx)
+            .data(using: .utf8)
         return req
     }
 
-    /// `{gw_addr}/access.cgi?callback=getTimes`
-    static func keepAliveURL(gwAddr: URL) -> URL {
-        gwAddr.appendingPathComponent("access.cgi")
-            .appending(queryItems: [URLQueryItem(name: "callback", value: "getTimes")])
-    }
-
-    /// `POST {gw_addr}/setuser.cgi?external` with `perform=logout`.
-    static func makeLogoutRequest(gwAddr: URL, mpIdx: String, timeout: TimeInterval) -> URLRequest {
-        var comps = URLComponents(url: gwAddr.appendingPathComponent("setuser.cgi"),
-                                  resolvingAgainstBaseURL: false)!
-        comps.percentEncodedQuery = "external"
-        var req = URLRequest(url: comps.url!, timeoutInterval: timeout)
+    /// `POST {gw_addr}/setuser.cgi?external` with `perform=logout` (or the profile's
+    /// logout URL and body). Nil when the profile's logout URL is empty or invalid.
+    static func makeLogoutRequest(gwAddr: URL, mpIdx: String, profile: PortalProfile,
+                                  timeout: TimeInterval) -> URLRequest? {
+        guard let url = profile.logoutURL(gwAddr: gwAddr, mpIdx: mpIdx) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         req.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
-        req.httpBody = "perform=logout&mp_idx=\(mpIdx)".data(using: .utf8)
+        req.httpBody = profile.logoutBody(mpIdx: mpIdx).data(using: .utf8)
         return req
     }
 
-    /// The keepalive answer means the session is gone:
-    /// - HTTP 401/403, or the firewall returns -1 (external-portal firmware);
-    /// - the request was redirected away from access.cgi, e.g. to the portal's
-    ///   `redirect.cgi` (built-in login page firmware such as USG FLEX);
-    /// - the answer is the login form.
-    static func isSessionExpired(statusCode: Int, body: String, finalURL: URL?) -> Bool {
-        if statusCode == 401 || statusCode == 403 { return true }
-        if body.contains("\"-1\"") || body.contains("=-1") { return true }
-        if let path = finalURL?.lastPathComponent.lowercased(), !path.isEmpty, path != "access.cgi" {
-            return true
-        }
-        return containsLoginForm(body)
-    }
+    // MARK: - Verdicts (the profile's rules first, then the built-in detection)
 
     enum LoginOutcome: Equatable {
         case success
         case rejected(String)
+    }
+
+    enum LogoutOutcome: Equatable {
+        case success
+        case failed(String)
+        /// No logout rules configured, or none decided. The firmware gives no
+        /// reliable built-in signal, so this is treated as success.
+        case unknown
+    }
+
+    /// Login verdict. A failure rule that matches → rejected. A success rule that
+    /// matches → success, even when the built-in detection would say no. Success rules
+    /// configured but none matches → rejected. No rules decide → built-in detection.
+    /// When rejecting, the built-in message is used if it has one (e.g. from `error_num`).
+    static func evaluateLogin(_ r: ProbedResponse, profile: PortalProfile) -> LoginOutcome {
+        let builtIn = evaluateLoginResponse(finalURL: r.finalURL, statusCode: r.statusCode, html: r.body)
+        if let rule = ResponseRule.firstMatch(in: profile.loginFailure, for: r) {
+            if case .rejected = builtIn { return builtIn }
+            return .rejected(String(localized: "Login failed: the answer matches the failure rule “\(rule.description)”."))
+        }
+        if ResponseRule.firstMatch(in: profile.loginSuccess, for: r) != nil { return .success }
+        if profile.loginSuccess.contains(where: { ResponseRule($0) != nil }) {
+            if case .rejected = builtIn { return builtIn }
+            return .rejected(String(localized: "Login failed: the answer matches none of the success rules."))
+        }
+        return builtIn
+    }
+
+    /// Keepalive verdict, same order as `evaluateLogin`: expired rules, then active
+    /// rules (configured but none matches → expired), then the built-in detection.
+    static func isSessionExpired(_ r: ProbedResponse, keepAliveURL: URL, profile: PortalProfile) -> Bool {
+        if ResponseRule.firstMatch(in: profile.sessionExpired, for: r) != nil { return true }
+        if ResponseRule.firstMatch(in: profile.sessionActive, for: r) != nil { return false }
+        if profile.sessionActive.contains(where: { ResponseRule($0) != nil }) { return true }
+        return isSessionExpired(statusCode: r.statusCode, body: r.body, finalURL: r.finalURL,
+                                expectedPage: keepAliveURL.lastPathComponent)
+    }
+
+    /// Logout verdict: failure rules, then success rules (configured but none
+    /// matches → failed), otherwise unknown.
+    static func evaluateLogout(_ r: ProbedResponse, profile: PortalProfile) -> LogoutOutcome {
+        if let rule = ResponseRule.firstMatch(in: profile.logoutFailure, for: r) {
+            return .failed(String(localized: "The firewall did not confirm the logout (failure rule “\(rule.description)” matched)."))
+        }
+        if ResponseRule.firstMatch(in: profile.logoutSuccess, for: r) != nil { return .success }
+        if profile.logoutSuccess.contains(where: { ResponseRule($0) != nil }) {
+            return .failed(String(localized: "The firewall did not confirm the logout (no success rule matched)."))
+        }
+        return .unknown
+    }
+
+    // MARK: - Built-in detection
+
+    /// The keepalive answer means the session is gone:
+    /// - the request was redirected away from the keepalive page (`access.cgi`),
+    ///   e.g. to the portal's `redirect.cgi` (built-in login page firmware such as USG FLEX);
+    /// - the answer is the login form.
+    /// HTTP 401/403 and the `-1` answer of external-portal firmware are the default
+    /// `PortalProfile.sessionExpired` rules, so users can see and change them.
+    static func isSessionExpired(statusCode: Int, body: String, finalURL: URL?,
+                                 expectedPage: String = "access.cgi") -> Bool {
+        if let path = finalURL?.lastPathComponent.lowercased(), !path.isEmpty,
+           !expectedPage.isEmpty, path != expectedPage.lowercased() {
+            return true
+        }
+        return containsLoginForm(body)
     }
 
     /// Interprets the firewall's answer to `POST weblogin.cgi` (after redirects).
@@ -351,11 +436,8 @@ class ZyWallService: ObservableObject {
         guard statusCode == 200 || statusCode == 302 else {
             return .rejected(String(localized: "Login failed (HTTP \(statusCode)) — check username and password"))
         }
-        let lower = html.lowercased()
-        let markers = ["invalid password", "invalid username", "login failed", "authentication failed"]
-        if markers.contains(where: { lower.contains($0) }) {
-            return .rejected(String(localized: "Login failed — check username and password"))
-        }
+        // Error phrases ("login failed", …) are not checked here: they are the default
+        // `PortalProfile.loginFailure` rules, so users can see and change them.
         return .success
     }
 
@@ -441,28 +523,5 @@ class ZyWallService: ObservableObject {
         default:
             return String(localized: "\(ns.localizedDescription) (error code \(ns.code))")
         }
-    }
-}
-
-// MARK: - String helpers
-
-private extension String {
-    /// Percent-encodes for application/x-www-form-urlencoded bodies.
-    /// `.urlQueryAllowed` alone leaves `&`, `+`, `=` etc. unescaped, which
-    /// would break passwords containing those characters.
-    var formEncoded: String {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
-        return addingPercentEncoding(withAllowedCharacters: allowed) ?? self
-    }
-}
-
-// MARK: - URL helpers
-
-private extension URL {
-    func appending(queryItems items: [URLQueryItem]) -> URL {
-        guard var comps = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return self }
-        comps.queryItems = (comps.queryItems ?? []) + items
-        return comps.url ?? self
     }
 }

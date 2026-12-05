@@ -25,7 +25,7 @@ struct AboutView: View {
             VStack(spacing: 3) {
                 Text(verbatim: "ZWUAL")
                     .font(.title2.bold())
-                Text("ZyWall User Agent — Login")
+                Text("Zero Web User Agent — Login")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Text("Version \(version) (\(build))")

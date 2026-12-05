@@ -42,6 +42,16 @@
         }
       }
     },
+    "Account": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        }
+      }
+    },
     "BSD 3-Clause License": {
       "localizations": {
         "nl": {
@@ -152,6 +162,36 @@
         }
       }
     },
+    "Copied": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gekopieerd"
+          }
+        }
+      }
+    },
+    "Copies the portal settings as JSON, for zwual-probe --profile -": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieert de portaalinstellingen als JSON, voor zwual-probe --profile -"
+          }
+        }
+      }
+    },
+    "Copy profile": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiel kopiëren"
+          }
+        }
+      }
+    },
     "Developer:": {
       "localizations": {
         "nl": {
@@ -178,6 +218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fout"
+          }
+        }
+      }
+    },
+    "Failed when": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mislukt als"
           }
         }
       }
@@ -232,6 +282,16 @@
         }
       }
     },
+    "Keepalive:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keepalive:"
+          }
+        }
+      }
+    },
     "License text not found.": {
       "localizations": {
         "nl": {
@@ -252,12 +312,32 @@
         }
       }
     },
+    "Login (POST):": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen (POST):"
+          }
+        }
+      }
+    },
     "Login URL:": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Login-URL:"
+          }
+        }
+      }
+    },
+    "Login body:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inlog-body:"
           }
         }
       }
@@ -302,6 +382,76 @@
         }
       }
     },
+    "Login failed: the answer matches none of the success rules.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen mislukt: het antwoord voldoet aan geen van de gelukt-regels."
+          }
+        }
+      }
+    },
+    "Login failed: the answer matches the failure rule “%@”.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen mislukt: het antwoord voldoet aan de mislukt-regel “%@”."
+          }
+        }
+      }
+    },
+    "Login:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen:"
+          }
+        }
+      }
+    },
+    "Logout (POST):": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitloggen (POST):"
+          }
+        }
+      }
+    },
+    "Logout body:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitlog-body:"
+          }
+        }
+      }
+    },
+    "Logout:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitloggen:"
+          }
+        }
+      }
+    },
+    "Not a valid rule, ignored: %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen geldige regel, genegeerd: %@"
+          }
+        }
+      }
+    },
     "Not connected": {
       "localizations": {
         "nl": {
@@ -322,6 +472,16 @@
         }
       }
     },
+    "Only change these if your firewall's portal works differently. Relative URLs are resolved against the gateway address found on the login page. In the URLs and bodies, {username}, {password} and {mp_idx} (the portal index) are filled in.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig dit alleen als het portaal van je firewall anders werkt. Relatieve URL's gelden ten opzichte van het gateway-adres van de inlogpagina. In de URL's en bodies worden {username}, {password} en {mp_idx} (de portaalindex) ingevuld."
+          }
+        }
+      }
+    },
     "Password:": {
       "localizations": {
         "nl": {
@@ -332,12 +492,72 @@
         }
       }
     },
+    "Paste profile": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiel plakken"
+          }
+        }
+      }
+    },
+    "Pasted — click Save to use it": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplakt — klik op Bewaar om het te gebruiken"
+          }
+        }
+      }
+    },
+    "Portal": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portaal"
+          }
+        }
+      }
+    },
     "Quit ZWUAL": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Stop ZWUAL"
+          }
+        }
+      }
+    },
+    "Recognition rules, one per line: status:401 (or 4xx), url:redirect.cgi (part of the final URL), or a text on the page. Your rules are checked first, and failure rules win; when no rule decides, ZWUAL's built-in detection is used. zwual-probe shows which rules fit your firewall.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herkenningsregels, één per regel: status:401 (of 4xx), url:redirect.cgi (deel van de uiteindelijke URL), of een tekst op de pagina. Jouw regels gaan voor, en mislukt-regels winnen; als geen regel beslist, gebruikt ZWUAL de ingebouwde herkenning. zwual-probe laat zien welke regels bij je firewall passen."
+          }
+        }
+      }
+    },
+    "Replaces the portal settings with JSON from the clipboard, e.g. from zwual-probe --print-profile": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vervangt de portaalinstellingen door JSON van het klembord, bijvoorbeeld van zwual-probe --print-profile"
+          }
+        }
+      }
+    },
+    "Restore defaults": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standaardwaarden"
           }
         }
       }
@@ -392,6 +612,16 @@
         }
       }
     },
+    "Succeeded when": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelukt als"
+          }
+        }
+      }
+    },
     "TLS error: %@\nTip: check that HTTPS is correct, or use HTTP.": {
       "localizations": {
         "nl": {
@@ -442,12 +672,52 @@
         }
       }
     },
+    "The clipboard contains no text": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het klembord bevat geen tekst"
+          }
+        }
+      }
+    },
+    "The clipboard does not contain a valid profile": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het klembord bevat geen geldig profiel"
+          }
+        }
+      }
+    },
     "The download quota has been used up.": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Het downloadtegoed is op."
+          }
+        }
+      }
+    },
+    "The firewall did not confirm the logout (failure rule “%@” matched).": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De firewall heeft het uitloggen niet bevestigd (mislukt-regel “%@” klopt)."
+          }
+        }
+      }
+    },
+    "The firewall did not confirm the logout (no success rule matched).": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De firewall heeft het uitloggen niet bevestigd (geen gelukt-regel klopt)."
           }
         }
       }
@@ -472,6 +742,26 @@
         }
       }
     },
+    "The login and keepalive URLs in Portal must not be empty": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De inlog- en keepalive-URL onder Portaal mogen niet leeg zijn"
+          }
+        }
+      }
+    },
+    "The login body in Portal must contain {password}": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De inlog-body onder Portaal moet {password} bevatten"
+          }
+        }
+      }
+    },
     "The maximum number of logins has been reached. Contact your administrator.": {
       "localizations": {
         "nl": {
@@ -488,6 +778,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het maximale aantal gelijktijdige logins is bereikt."
+          }
+        }
+      }
+    },
+    "The portal URLs in Settings are not valid": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De portaal-URL's in Instellingen zijn niet geldig"
           }
         }
       }
@@ -582,12 +882,12 @@
         }
       }
     },
-    "ZyWall User Agent — Login": {
+    "Zero Web User Agent — Login": {
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "ZyWall User Agent — Inloggen"
+            "value": "Zero Web User Agent — Inloggen"
           }
         }
       }

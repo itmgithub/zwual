@@ -10,7 +10,7 @@
 		A1000000000000000000AA11 /* ZyWallAgentApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA10 /* ZyWallAgentApp.swift */; };
 		A1000000000000000000AA13 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA12 /* AppDelegate.swift */; };
 		A1000000000000000000AA15 /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA14 /* StatusBarController.swift */; };
-		A1000000000000000000AA17 /* ZyWallService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA16 /* ZyWallService.swift */; };
+		A1000000000000000000AA17 /* CaptivePortalService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA16 /* CaptivePortalService.swift */; };
 		A1000000000000000000AA19 /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA18 /* KeychainHelper.swift */; };
 		A1000000000000000000AA1B /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA1A /* PreferencesView.swift */; };
 		A1000000000000000000AA1F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA1E /* Assets.xcassets */; };
@@ -19,6 +19,7 @@
 		A1000000000000000000AA25 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA24 /* AboutView.swift */; };
 		A1000000000000000000AA27 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA26 /* LICENSE */; };
 		A1000000000000000000AA29 /* CertificateTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA28 /* CertificateTrust.swift */; };
+		A1000000000000000000AA41 /* PortalProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA40 /* PortalProfile.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,7 +27,7 @@
 		A1000000000000000000AA10 /* ZyWallAgentApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZyWallAgentApp.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA12 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA14 /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
-		A1000000000000000000AA16 /* ZyWallService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZyWallService.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA16 /* CaptivePortalService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptivePortalService.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA18 /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA1A /* PreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesView.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA1C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -37,6 +38,7 @@
 		A1000000000000000000AA24 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA26 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000AA28 /* CertificateTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateTrust.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA40 /* PortalProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalProfile.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -64,8 +66,9 @@
 				A1000000000000000000AA10 /* ZyWallAgentApp.swift */,
 				A1000000000000000000AA12 /* AppDelegate.swift */,
 				A1000000000000000000AA14 /* StatusBarController.swift */,
-				A1000000000000000000AA16 /* ZyWallService.swift */,
+				A1000000000000000000AA16 /* CaptivePortalService.swift */,
 				A1000000000000000000AA18 /* KeychainHelper.swift */,
+				A1000000000000000000AA40 /* PortalProfile.swift */,
 				A1000000000000000000AA1A /* PreferencesView.swift */,
 				A1000000000000000000AA24 /* AboutView.swift */,
 				A1000000000000000000AA28 /* CertificateTrust.swift */,
@@ -164,8 +167,9 @@
 				A1000000000000000000AA11 /* ZyWallAgentApp.swift in Sources */,
 				A1000000000000000000AA13 /* AppDelegate.swift in Sources */,
 				A1000000000000000000AA15 /* StatusBarController.swift in Sources */,
-				A1000000000000000000AA17 /* ZyWallService.swift in Sources */,
+				A1000000000000000000AA17 /* CaptivePortalService.swift in Sources */,
 				A1000000000000000000AA19 /* KeychainHelper.swift in Sources */,
+				A1000000000000000000AA41 /* PortalProfile.swift in Sources */,
 				A1000000000000000000AA1B /* PreferencesView.swift in Sources */,
 				A1000000000000000000AA25 /* AboutView.swift in Sources */,
 				A1000000000000000000AA29 /* CertificateTrust.swift in Sources */,
@@ -311,17 +315,18 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 2026120401;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = ZK4YZJY9CM;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ZWUAL/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ZWUAL;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.1;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.itmon.zwual;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -340,17 +345,18 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 2026120401;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = ZK4YZJY9CM;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ZWUAL/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ZWUAL;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.1;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.itmon.zwual;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

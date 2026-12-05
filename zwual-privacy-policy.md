@@ -2,7 +2,7 @@
 
 _Last updated: December 4, 2026_
 
-ZWUAL ("the App", "we") is a menu bar application that logs you in to the web authentication portal (captive portal) of your ZyWALL / USG firewall.
+ZWUAL ("the App", "we") is a menu bar application that logs you in to the web authentication portal (captive portal) of your (ZyWALL / USG) firewall.
 
 **The short version: ZWUAL does not collect, store on our servers, or share any of your data. We don't even have servers.**
 
