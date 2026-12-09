@@ -48,4 +48,8 @@ Questions? Contact: **zwual -a-t- nomti -d-o-t- nl**
 
 ### License
 
-To the extent possible under law, the author has waived all copyright and related rights to this Privacy Policy text via **CC0 1.0 Universal (Public Domain Dedication)**: https://creativecommons.org/publicdomain/zero/1.0/. You may copy, modify, and use it for any purpose, including commercially, without attribution.
+To the extent possible under law, the author has waived all copyright and
+related rights to this document (zwual-privacy-policy.md) via CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/. This dedication does not
+apply to the software described in this document, which is licensed
+separately under [see LICENSE.txt].
