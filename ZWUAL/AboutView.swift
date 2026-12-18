@@ -6,8 +6,8 @@ struct AboutView: View {
 
     @State private var showLicense = false
 
-    private static let developer = "Mark Feenstra (In the Middle of Nowhere)"
-    private static let email     = "zwual@nomti.nl"
+    private static let developer = "Mark Feenstra (Nobody Owns The Mess Intentionally)"
+    private static let email     = "zwual@notmi.nl"
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
