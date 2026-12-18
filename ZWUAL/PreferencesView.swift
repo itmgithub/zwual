@@ -50,6 +50,11 @@ struct PreferencesView: View {
                         .foregroundColor(.secondary)
                 }
             }
+            // Tooltip over the whole header (shield and name), gaps included.
+            .contentShape(Rectangle())
+            .help(showPortal
+                  ? LocalizedStringKey("Click the shield 7 times to hide the advanced settings")
+                  : LocalizedStringKey("Click the shield 7 times to show the advanced settings"))
 
             if showPortal {
                 Picker(selection: $tab) {

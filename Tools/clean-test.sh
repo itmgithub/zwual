@@ -9,7 +9,7 @@
 # terminal (System Settings → Privacy & Security).
 set -u
 
-BUNDLE_ID="nl.itmon.zwual"
+BUNDLE_ID="nl.notmi.zwual"
 CONTAINER="$HOME/Library/Containers/$BUNDLE_ID/Data"
 PREFS="$CONTAINER/Library/Preferences/$BUNDLE_ID"
 

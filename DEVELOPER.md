@@ -140,7 +140,7 @@ or Carthage. Everything comes from Apple's SDK:
 | CryptoKit   | SHA-256 certificate fingerprints |
 
 Keep it this way if you can. A new dependency must have a license compatible
-with BSD 3-Clause (see [LICENSE](LICENSE)).
+with BSD 3-Clause (see [LICENSE.txt](LICENSE.txt)).
 
 ---
 
@@ -165,7 +165,7 @@ ZWUAL/
 Tools/
 ├── build-probe.sh            Builds the zwual-probe CLI (swiftc, no Xcode target)
 └── zwual-probe/main.swift    Diagnostic CLI, see section 1
-LICENSE                       Also bundled into the app, shown in About
+LICENSE.txt                   Also bundled into the app, shown in About
 docs/AppIcon-1024.png         Master image the AppIcon sizes are made from
 ```
 

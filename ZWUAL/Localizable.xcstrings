@@ -102,6 +102,26 @@
         }
       }
     },
+    "Click the shield 7 times to hide the advanced settings": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik 7 keer op het schild om de geavanceerde instellingen te verbergen"
+          }
+        }
+      }
+    },
+    "Click the shield 7 times to show the advanced settings": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik 7 keer op het schild om de geavanceerde instellingen te tonen"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "nl": {

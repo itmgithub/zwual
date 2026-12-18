@@ -85,7 +85,7 @@ struct AboutView: View {
 
 private struct LicenseTextView: View {
     private var licenseText: String {
-        guard let url = Bundle.main.url(forResource: "LICENSE", withExtension: nil),
+        guard let url = Bundle.main.url(forResource: "LICENSE", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8)
         else { return String(localized: "License text not found.") }
         return text

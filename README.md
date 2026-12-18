@@ -116,4 +116,4 @@ described in [DEVELOPER.md](DEVELOPER.md).
 
 ## License
 
-BSD 3-Clause. See [LICENSE](LICENSE).
+BSD 3-Clause. See [LICENSE.txt](LICENSE.txt).
