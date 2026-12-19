@@ -5,6 +5,8 @@ enum DefaultsKey {
     static let loginURL      = "captivePortalURL"
     static let username      = "captivePortalUsername"
     static let portalProfile = "portalProfile"
+    /// Certificates the user accepted, `[host: SHA-256 fingerprint]` (see `CertificateTrustStore`).
+    static let acceptedCertificates = "acceptedCertificates"
     /// Whether the Portal tab is shown in Settings (revealed by clicking the shield 7 times).
     static let showPortalSettings = "showPortalSettings"
 }
@@ -26,7 +28,7 @@ enum DefaultsKey {
 /// detection is used. The default rules hold every check that can be written as a
 /// rule (status codes and texts), so users can see and change them; only structural
 /// checks (`error_num`, the login form, redirects) stay built in. The default
-/// profile behaves exactly like ZWUAL 1.x.
+/// profile gives the same verdicts as ZWUAL did before portal profiles existed.
 struct PortalProfile: Codable, Equatable {
     var loginPath      = "weblogin.cgi"
     /// Form body of the login POST. Change the field names here for firmware that
@@ -59,19 +61,19 @@ struct PortalProfile: Codable, Equatable {
     init() {}
 
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        let d = PortalProfile.default
-        loginPath      = try c.decodeIfPresent(String.self, forKey: .loginPath)      ?? d.loginPath
-        loginBody      = try c.decodeIfPresent(String.self, forKey: .loginBody)      ?? d.loginBody
-        keepAlivePath  = try c.decodeIfPresent(String.self, forKey: .keepAlivePath)  ?? d.keepAlivePath
-        logoutPath     = try c.decodeIfPresent(String.self, forKey: .logoutPath)     ?? d.logoutPath
-        logoutBody     = try c.decodeIfPresent(String.self, forKey: .logoutBody)     ?? d.logoutBody
-        loginSuccess   = try c.decodeIfPresent([String].self, forKey: .loginSuccess)   ?? d.loginSuccess
-        loginFailure   = try c.decodeIfPresent([String].self, forKey: .loginFailure)   ?? d.loginFailure
-        sessionActive  = try c.decodeIfPresent([String].self, forKey: .sessionActive)  ?? d.sessionActive
-        sessionExpired = try c.decodeIfPresent([String].self, forKey: .sessionExpired) ?? d.sessionExpired
-        logoutSuccess  = try c.decodeIfPresent([String].self, forKey: .logoutSuccess)  ?? d.logoutSuccess
-        logoutFailure  = try c.decodeIfPresent([String].self, forKey: .logoutFailure)  ?? d.logoutFailure
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = PortalProfile.default
+        loginPath      = try container.decodeIfPresent(String.self, forKey: .loginPath)      ?? defaults.loginPath
+        loginBody      = try container.decodeIfPresent(String.self, forKey: .loginBody)      ?? defaults.loginBody
+        keepAlivePath  = try container.decodeIfPresent(String.self, forKey: .keepAlivePath)  ?? defaults.keepAlivePath
+        logoutPath     = try container.decodeIfPresent(String.self, forKey: .logoutPath)     ?? defaults.logoutPath
+        logoutBody     = try container.decodeIfPresent(String.self, forKey: .logoutBody)     ?? defaults.logoutBody
+        loginSuccess   = try container.decodeIfPresent([String].self, forKey: .loginSuccess)   ?? defaults.loginSuccess
+        loginFailure   = try container.decodeIfPresent([String].self, forKey: .loginFailure)   ?? defaults.loginFailure
+        sessionActive  = try container.decodeIfPresent([String].self, forKey: .sessionActive)  ?? defaults.sessionActive
+        sessionExpired = try container.decodeIfPresent([String].self, forKey: .sessionExpired) ?? defaults.sessionExpired
+        logoutSuccess  = try container.decodeIfPresent([String].self, forKey: .logoutSuccess)  ?? defaults.logoutSuccess
+        logoutFailure  = try container.decodeIfPresent([String].self, forKey: .logoutFailure)  ?? defaults.logoutFailure
     }
 
     // MARK: - Storage
@@ -209,15 +211,15 @@ struct ResponseRule: Equatable, CustomStringConvertible {
 
     var description: String { kind == .text ? value : "\(kind.rawValue):\(value)" }
 
-    func matches(_ r: ProbedResponse) -> Bool {
+    func matches(_ response: ProbedResponse) -> Bool {
         switch kind {
         case .status:
-            let code = String(format: "%03d", r.statusCode)
-            return zip(value, code).allSatisfy { p, c in p == "x" || p == c }
+            let code = String(format: "%03d", response.statusCode)
+            return zip(value, code).allSatisfy { pattern, digit in pattern == "x" || pattern == digit }
         case .url:
-            return r.finalURL?.absoluteString.range(of: value, options: .caseInsensitive) != nil
+            return response.finalURL?.absoluteString.range(of: value, options: .caseInsensitive) != nil
         case .text:
-            return r.body.range(of: value, options: .caseInsensitive) != nil
+            return response.body.range(of: value, options: .caseInsensitive) != nil
         }
     }
 
@@ -235,12 +237,14 @@ struct ProbedResponse {
 }
 
 private extension String {
-    /// Percent-encodes for application/x-www-form-urlencoded bodies.
-    /// `.urlQueryAllowed` alone leaves `&`, `+`, `=` etc. unescaped, which
-    /// would break passwords containing those characters.
+    /// Percent-encodes for application/x-www-form-urlencoded bodies: everything except
+    /// the ASCII unreserved characters `A–Z a–z 0–9 - . _ ~`, non-ASCII as UTF-8.
+    /// `.urlQueryAllowed` leaves `&`, `+`, `=` etc. unescaped, and `.alphanumerics`
+    /// lets non-ASCII letters (é, ü) through; both would break such passwords.
     var formEncoded: String {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
-        return addingPercentEncoding(withAllowedCharacters: allowed) ?? self
+        addingPercentEncoding(withAllowedCharacters: Self.formUnreserved) ?? self
     }
+
+    private static let formUnreserved = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 }

@@ -5,7 +5,7 @@ struct CaptivePortalAgentApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        // Geen vensters — alles via de statusbalk
+        // No windows: everything goes through the menu bar item
         Settings { EmptyView() }
     }
 }

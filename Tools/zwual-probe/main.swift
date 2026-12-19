@@ -54,8 +54,9 @@ while !args.isEmpty {
     case "--no-logout": logoutAfter = false
     case "--dump":
         if args.isEmpty { usage() }
-        dumpDir = URL(fileURLWithPath: args.removeFirst(), isDirectory: true)
-        try? FileManager.default.createDirectory(at: dumpDir!, withIntermediateDirectories: true)
+        let dir = URL(fileURLWithPath: args.removeFirst(), isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        dumpDir = dir
     case "--profile":
         if args.isEmpty { usage() }
         let path = args.removeFirst()
@@ -347,7 +348,9 @@ var exitCode: Int32 = 0
 heading("1. Login page (GET)")
 guard let page = await fetch(URLRequest(url: loginURL), name: "login-page") else { exit(1) }
 printResponse(page)
-let pageResponse = HTTPURLResponse(url: page.url ?? loginURL, statusCode: page.status, httpVersion: nil, headerFields: nil)!
+guard let pageResponse = HTTPURLResponse(url: page.url ?? loginURL, statusCode: page.status,
+                                         httpVersion: nil, headerFields: nil)
+else { exit(1) }
 let gwAddr = CaptivePortalService.extractGwAddr(from: pageResponse, fallback: loginURL)
 let mpIdx  = CaptivePortalService.extractQueryParam("mp_idx", from: pageResponse) ?? "0"
 let gwFromRedirect = CaptivePortalService.extractQueryParam("gw_addr", from: pageResponse) != nil

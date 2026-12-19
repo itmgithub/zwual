@@ -1,8 +1,8 @@
 import AppKit
 
-class AppDelegate: NSObject, NSApplicationDelegate {
-    let captivePortalService = CaptivePortalService()
-    var statusBarController: StatusBarController?
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let captivePortalService = CaptivePortalService()
+    private var statusBarController: StatusBarController?
 
     /// Maximum time quitting waits for the firewall to confirm the logout.
     private let logoutTimeoutOnQuit: TimeInterval = 3

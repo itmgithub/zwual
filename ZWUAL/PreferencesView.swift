@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 struct PreferencesView: View {
-    @EnvironmentObject var service: CaptivePortalService
+    @EnvironmentObject private var service: CaptivePortalService
     var onClose: (() -> Void)? = nil
 
     @State private var loginURL    = UserDefaults.standard.string(forKey: DefaultsKey.loginURL) ?? ""
@@ -10,7 +10,7 @@ struct PreferencesView: View {
     // The stored password is never loaded into the form: it can only be replaced.
     // An empty field means "keep the stored password".
     @State private var password    = ""
-    private let hasStoredPassword  = KeychainHelper.hasPassword(forKey: "captivePortalPassword")
+    private let hasStoredPassword  = KeychainHelper.hasPassword(forKey: KeychainKey.password)
     @State private var showPassword = false
     @State private var status: Status = .idle
     @State private var certStatus: CaptivePortalService.CertificateStatus?
@@ -23,10 +23,10 @@ struct PreferencesView: View {
     @State private var shieldClicks = 0
     @State private var lastShieldClick = Date.distantPast
 
-    enum Status { case idle, saved, error(String) }
-    enum Tab: Hashable { case account, portal }
+    private enum Status { case idle, saved, error(String) }
+    private enum Tab: Hashable { case account, portal }
 
-    var canSave: Bool {
+    private var canSave: Bool {
         !loginURL.isEmpty && !username.isEmpty && (!password.isEmpty || hasStoredPassword)
     }
 
@@ -91,7 +91,6 @@ struct PreferencesView: View {
             Divider()
 
             HStack {
-                // Connection status badge
                 connectionBadge
 
                 Spacer()
@@ -409,6 +408,8 @@ struct PreferencesView: View {
         certStatus = nil
     }
 
+    // MARK: - Status and saving
+
     @ViewBuilder
     private var connectionBadge: some View {
         switch service.state {
@@ -452,9 +453,9 @@ struct PreferencesView: View {
         UserDefaults.standard.set(username, forKey: DefaultsKey.username)
         profile.save()   // used from the next login on
         if !password.isEmpty {
-            KeychainHelper.save(password: password, forKey: "captivePortalPassword")
+            KeychainHelper.save(password: password, forKey: KeychainKey.password)
         }
-        service.loginError = nil   // new credentials: the old rejection no longer applies
+        service.clearLoginError()   // new credentials: the old rejection no longer applies
         status = .saved
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.onClose?() }
     }
@@ -477,34 +478,34 @@ private struct PortalDraft {
     var logoutSuccess: String
     var logoutFailure: String
 
-    init(_ p: PortalProfile) {
-        loginPath      = p.loginPath
-        loginBody      = p.loginBody
-        keepAlivePath  = p.keepAlivePath
-        logoutPath     = p.logoutPath
-        logoutBody     = p.logoutBody
-        loginSuccess   = p.loginSuccess.joined(separator: "\n")
-        loginFailure   = p.loginFailure.joined(separator: "\n")
-        sessionActive  = p.sessionActive.joined(separator: "\n")
-        sessionExpired = p.sessionExpired.joined(separator: "\n")
-        logoutSuccess  = p.logoutSuccess.joined(separator: "\n")
-        logoutFailure  = p.logoutFailure.joined(separator: "\n")
+    init(_ profile: PortalProfile) {
+        loginPath      = profile.loginPath
+        loginBody      = profile.loginBody
+        keepAlivePath  = profile.keepAlivePath
+        logoutPath     = profile.logoutPath
+        logoutBody     = profile.logoutBody
+        loginSuccess   = profile.loginSuccess.joined(separator: "\n")
+        loginFailure   = profile.loginFailure.joined(separator: "\n")
+        sessionActive  = profile.sessionActive.joined(separator: "\n")
+        sessionExpired = profile.sessionExpired.joined(separator: "\n")
+        logoutSuccess  = profile.logoutSuccess.joined(separator: "\n")
+        logoutFailure  = profile.logoutFailure.joined(separator: "\n")
     }
 
     var profile: PortalProfile {
-        var p = PortalProfile()
-        p.loginPath      = loginPath.trimmingCharacters(in: .whitespaces)
-        p.loginBody      = loginBody.trimmingCharacters(in: .whitespaces)
-        p.keepAlivePath  = keepAlivePath.trimmingCharacters(in: .whitespaces)
-        p.logoutPath     = logoutPath.trimmingCharacters(in: .whitespaces)
-        p.logoutBody     = logoutBody.trimmingCharacters(in: .whitespaces)
-        p.loginSuccess   = Self.lines(loginSuccess)
-        p.loginFailure   = Self.lines(loginFailure)
-        p.sessionActive  = Self.lines(sessionActive)
-        p.sessionExpired = Self.lines(sessionExpired)
-        p.logoutSuccess  = Self.lines(logoutSuccess)
-        p.logoutFailure  = Self.lines(logoutFailure)
-        return p
+        var result = PortalProfile()
+        result.loginPath      = loginPath.trimmingCharacters(in: .whitespaces)
+        result.loginBody      = loginBody.trimmingCharacters(in: .whitespaces)
+        result.keepAlivePath  = keepAlivePath.trimmingCharacters(in: .whitespaces)
+        result.logoutPath     = logoutPath.trimmingCharacters(in: .whitespaces)
+        result.logoutBody     = logoutBody.trimmingCharacters(in: .whitespaces)
+        result.loginSuccess   = Self.lines(loginSuccess)
+        result.loginFailure   = Self.lines(loginFailure)
+        result.sessionActive  = Self.lines(sessionActive)
+        result.sessionExpired = Self.lines(sessionExpired)
+        result.logoutSuccess  = Self.lines(logoutSuccess)
+        result.logoutFailure  = Self.lines(logoutFailure)
+        return result
     }
 
     /// Non-empty lines that are not comments (`#`).

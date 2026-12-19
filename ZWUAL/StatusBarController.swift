@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import Combine
 
-class StatusBarController: NSObject {
+final class StatusBarController: NSObject {
     private var statusItem: NSStatusItem
     private let service: CaptivePortalService
     private var cancellables = Set<AnyCancellable>()
@@ -16,6 +16,8 @@ class StatusBarController: NSObject {
         setupButton()
         observeState()
     }
+
+    // MARK: - Setup
 
     private func setupButton() {
         guard let button = statusItem.button else { return }
@@ -63,7 +65,7 @@ class StatusBarController: NSObject {
             if !service.isConfigured {
                 showPreferences()
             } else {
-                Task { await self.service.login() }
+                service.login()
             }
         case .connecting, .connected:
             service.logout()
@@ -89,11 +91,19 @@ class StatusBarController: NSObject {
         quitItem.target = self
         menu.addItem(quitItem)
 
-        // Tijdelijk menu koppelen zodat het popup toont, daarna weer loskoppelen
+        // Attach the menu only for this click: with a menu attached, the status item
+        // would show it on every click and left clicks could no longer log in.
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
+
+    @objc private func quitApp() {
+        // Logout happens in AppDelegate.applicationShouldTerminate
+        NSApp.terminate(nil)
+    }
+
+    // MARK: - Windows
 
     @objc private func showPreferences() {
         if preferencesWindow == nil {
@@ -128,17 +138,12 @@ class StatusBarController: NSObject {
     }
 
     private func present(_ window: NSWindow?) {
-        // Uitstellen tot volgende run loop cyclus voorkomt layout-recursion warning
+        // Deferred to the next run-loop cycle: avoids a SwiftUI/AppKit layout-recursion warning
         DispatchQueue.main.async {
             window?.center()
             window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
-    }
-
-    @objc private func quitApp() {
-        // Logout happens in AppDelegate.applicationShouldTerminate
-        NSApp.terminate(nil)
     }
 
     // MARK: - Icon
@@ -148,7 +153,7 @@ class StatusBarController: NSObject {
         let base = makeFirewallIcon()
         switch state {
         case .disconnected:
-            button.image = base               // template → wit/zwart via systeem
+            button.image = base               // template: the system draws it white or black
         case .connecting:
             button.image = tinted(base, color: .systemOrange)
         case .connected:
@@ -158,39 +163,39 @@ class StatusBarController: NSObject {
         }
     }
 
-    /// Tekent het standaard netwerk-diagram symbool voor een firewall:
-    /// een driehoek (wijst naar rechts) met een verticale lijn aan de punt,
-    /// omsloten door een cirkel — vergelijkbaar met een diode-symbool.
+    /// Draws the usual network-diagram symbol for a firewall: a triangle pointing
+    /// right with a vertical bar at its tip, inside a circle, like a diode symbol.
+    /// Drawn in code, not taken from the asset catalog, so it can be a template image.
     private func makeFirewallIcon() -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let image = NSImage(size: size, flipped: false) { _ in
             let cx: CGFloat = 9, cy: CGFloat = 9
-            let r:  CGFloat = 7.5   // cirkel-radius
-            let lw: CGFloat = 1.4   // lijndikte
+            let r:  CGFloat = 7.5   // circle radius
+            let lw: CGFloat = 1.4   // line width
 
             NSColor.black.set()
 
-            // Cirkel (alleen omtrek)
+            // Circle (outline only)
             let circle = NSBezierPath(ovalIn: NSRect(x: cx - r, y: cy - r,
                                                      width: r * 2, height: r * 2))
             circle.lineWidth = lw
             circle.stroke()
 
-            // Driehoek wijst naar rechts
-            // Basis (links): x = cx - r*0.38,  top/bottom: cy ± r*0.55
-            // Punt (rechts): x = cx + r*0.32
-            let bx: CGFloat = cx - r * 0.38   // basis x
-            let px: CGFloat = cx + r * 0.32   // punt x
-            let hh: CGFloat = r * 0.55         // halve hoogte
+            // Triangle pointing right
+            // Base (left): x = cx - r*0.38, top/bottom: cy ± r*0.55
+            // Tip (right): x = cx + r*0.32
+            let bx: CGFloat = cx - r * 0.38   // base x
+            let px: CGFloat = cx + r * 0.32   // tip x
+            let hh: CGFloat = r * 0.55        // half height
 
             let tri = NSBezierPath()
-            tri.move(to: NSPoint(x: bx, y: cy + hh))   // links boven
-            tri.line(to: NSPoint(x: bx, y: cy - hh))   // links onder
-            tri.line(to: NSPoint(x: px, y: cy))         // punt rechts
+            tri.move(to: NSPoint(x: bx, y: cy + hh))   // top left
+            tri.line(to: NSPoint(x: bx, y: cy - hh))   // bottom left
+            tri.line(to: NSPoint(x: px, y: cy))        // tip, right
             tri.close()
             tri.fill()
 
-            // Verticale streep aan de punt (rechterkant, zoals diode-kathode)
+            // Vertical bar at the tip (right side, like a diode's cathode)
             let lx = px + 1.5
             let bar = NSBezierPath()
             bar.move(to: NSPoint(x: lx, y: cy + hh))
@@ -205,7 +210,7 @@ class StatusBarController: NSObject {
     }
 
     private func tinted(_ source: NSImage, color: NSColor) -> NSImage {
-        let copy = source.copy() as! NSImage
+        guard let copy = source.copy() as? NSImage else { return source }
         copy.isTemplate = false
         copy.lockFocus()
         color.set()
@@ -214,6 +219,8 @@ class StatusBarController: NSObject {
         return copy
     }
 }
+
+// MARK: - NSWindowDelegate
 
 extension StatusBarController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {

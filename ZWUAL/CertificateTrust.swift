@@ -28,10 +28,8 @@ struct CertificateInfo: Equatable {
 /// Certificates the user explicitly accepted, stored per host as a SHA-256 fingerprint.
 /// Only consulted when the system does not trust the certificate itself.
 enum CertificateTrustStore {
-    private static let defaultsKey = "acceptedCertificates"
-
     private static var all: [String: String] {
-        UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: String] ?? [:]
+        UserDefaults.standard.dictionary(forKey: DefaultsKey.acceptedCertificates) as? [String: String] ?? [:]
     }
 
     static func acceptedFingerprint(forHost host: String) -> String? {
@@ -41,13 +39,13 @@ enum CertificateTrustStore {
     static func accept(_ info: CertificateInfo) {
         var dict = all
         dict[info.host] = info.fingerprint
-        UserDefaults.standard.set(dict, forKey: defaultsKey)
+        UserDefaults.standard.set(dict, forKey: DefaultsKey.acceptedCertificates)
     }
 
     static func forget(host: String) {
         var dict = all
         dict.removeValue(forKey: host.lowercased())
-        UserDefaults.standard.set(dict, forKey: defaultsKey)
+        UserDefaults.standard.set(dict, forKey: DefaultsKey.acceptedCertificates)
     }
 }
 

@@ -2,10 +2,12 @@
 
 This guide is for developers who want to understand, build or change ZWUAL.
 For what the app does from a user's point of view, read [README.md](README.md)
-first.
+first. The README is for users only: put everything about building, the code,
+`zwual-probe` and releasing here, not there.
 
-ZWUAL is small (about 1,400 lines of Swift in 9 files), has no third-party
-dependencies and no build scripts. You can read all of it in an hour; this
+ZWUAL is small (about 1,900 lines of Swift in 9 files, plus the 500-line
+`zwual-probe` tool), has no third-party dependencies and only two small shell
+scripts in `Tools/`. You can read all of it in an hour; this
 document tells you where to start and what is not obvious from the code.
 
 ---
@@ -156,7 +158,7 @@ ZWUAL/
 ├── CaptivePortalService.swift Login / keepalive / logout, connection state, verdicts
 ├── PortalProfile.swift       Configurable URLs and recognition rules, DefaultsKey
 ├── CertificateTrust.swift    TLS trust decisions and accepted-certificate store
-├── KeychainHelper.swift      Password storage in the Keychain
+├── KeychainHelper.swift      Password storage in the Keychain, KeychainKey
 ├── Localizable.xcstrings     UI strings, English source + Dutch
 ├── InfoPlist.xcstrings       Localized Info.plist values (copyright, name)
 ├── Assets.xcassets           AppIcon (all macOS sizes) and AccentColor
@@ -164,6 +166,7 @@ ZWUAL/
 └── ZWUAL.entitlements        App Sandbox + outgoing network
 Tools/
 ├── build-probe.sh            Builds the zwual-probe CLI (swiftc, no Xcode target)
+├── clean-test.sh             Removes all stored settings, password and cookies (fresh-install test)
 └── zwual-probe/main.swift    Diagnostic CLI, see section 1
 LICENSE.txt                   Also bundled into the app, shown in About
 docs/AppIcon-1024.png         Master image the AppIcon sizes are made from
@@ -204,12 +207,17 @@ CaptivePortalAgentApp (@main, SwiftUI App)
   status bar controller, and delays quitting until the logout is done (see
   [section 8](#8-concurrency-and-threading)).
 - **`CaptivePortalService`**: all networking and connection state. It knows nothing
-  about the UI. It publishes `state`, `lastError` and `untrustedCertificate`.
+  about the UI. It publishes `state`, `lastError`, `loginError` and
+  `untrustedCertificate`; only the service itself writes them (`private(set)`).
 - **`StatusBarController`**: all AppKit UI. It subscribes to the service with
   Combine, redraws the icon when `state` changes, opens Settings when
-  `untrustedCertificate` becomes non-nil, and turns clicks into service calls.
+  `untrustedCertificate` or `loginError` becomes non-nil, and turns clicks into
+  service calls.
 - **`PreferencesView` / `AboutView`**: SwiftUI views hosted in `NSPanel`s. The
-  service is passed into `PreferencesView` with `.environmentObject`.
+  service is passed into `PreferencesView` with `.environmentObject`. The
+  settings themselves are not part of the service: `PreferencesView` reads and
+  writes `UserDefaults`, `KeychainHelper` and `CertificateTrustStore` directly,
+  and the service reads them again at every login.
 - **`CertificateTrust.swift`**: trust decisions for HTTPS connections. See
   [section 6](#6-certificate-trust).
 - **`KeychainHelper`**: wraps the Security framework's generic-password API.
@@ -280,7 +288,10 @@ body without `{password}`.
 
 **The Portal tab is hidden** for ordinary users: clicking the shield in the
 top-left of Settings 7 times (each click within 1.5 s of the last) shows it,
-and 7 more clicks hide it again. The choice is stored in `showPortalSettings`.
+and 7 more clicks hide it again. A tooltip on the header says so; the README
+points users to that tooltip. To find the right Portal settings for a
+firewall, administrators use `zwual-probe` (section 1) and paste its
+`--print-profile` output with *Paste profile*. The choice is stored in `showPortalSettings`.
 A hidden tab does not switch the profile off: a custom profile stays in use.
 
 **Profile rules come first.** Each step has a success and a failure list of
@@ -311,8 +322,10 @@ Other details:
 - Cookies go to `HTTPCookieStorage.shared` (the app's own store, since the app
   is sandboxed).
 - Form values are encoded with `String.formEncoded`, which escapes everything
-  except `A–Z a–z 0–9 - . _ ~`. Do not switch it to `.urlQueryAllowed`: that
-  leaves `&`, `+` and `=` unescaped and breaks such passwords.
+  except the ASCII characters `A–Z a–z 0–9 - . _ ~` (non-ASCII as UTF-8, so `é`
+  becomes `%C3%A9`). Do not switch it to `.urlQueryAllowed` or
+  `.alphanumerics`: the first leaves `&`, `+` and `=` unescaped, the second lets
+  non-ASCII letters through, and both break such passwords.
 - **How a rejected login is recognized.** The firewall never returns an error
   status (always HTTP 200), and firmware differs in how it says "no":
   - *External-portal templates* (older ZyWALL/USG) redirect back to the login
@@ -409,7 +422,7 @@ self-signed certificates before the delegate runs (error `-1200` / `-9802`).
 |------|-------|-----|
 | Login URL | `UserDefaults.standard` | `captivePortalURL` |
 | Username | `UserDefaults.standard` | `captivePortalUsername` |
-| Password | Keychain, generic password; service = bundle identifier | account `captivePortalPassword` |
+| Password | Keychain, generic password; service = bundle identifier | account `captivePortalPassword` (`KeychainKey.password`) |
 | Accepted certificates | `UserDefaults.standard`, `[host: fingerprint]` | `acceptedCertificates` |
 | Portal profile (URLs, bodies and rules) | `UserDefaults.standard`, JSON `Data`; absent = defaults | `portalProfile` |
 | Portal tab shown | `UserDefaults.standard`, `Bool` | `showPortalSettings` |
@@ -424,8 +437,9 @@ not be readable from the UI.
 macOS can show a Keychain prompt every time the password is read (for example
 after every rebuild with a different signature).
 
-The `UserDefaults` keys are in `enum DefaultsKey` (`PortalProfile.swift`); add
-new ones there. `PortalProfile` decodes field by field, so a JSON with missing
+The `UserDefaults` keys are in `enum DefaultsKey` (`PortalProfile.swift`) and
+the Keychain account names in `enum KeychainKey` (`KeychainHelper.swift`); add
+new ones there, never as a string literal at the call site. `PortalProfile` decodes field by field, so a JSON with missing
 keys (older version, hand-written) keeps the defaults for those keys.
 
 ---
@@ -433,13 +447,24 @@ keys (older version, hand-written) keeps the defaults for those keys.
 ## 8. Concurrency and threading
 
 - `CaptivePortalService` is **not** `@MainActor`. Its network code runs in `async`
-  functions on background executors. **Every write to a `@Published` property
-  must happen on the main thread.** Use `setState(_:error:)` (which uses
-  `MainActor.run`), `await MainActor.run { … }`, or `DispatchQueue.main.async`.
+  functions on background executors. **The `@Published` properties and the
+  session state (`gwAddr`, `mpIdx`, `profile`, `loginTask`, `keepAliveTask`,
+  `attempt`) are only read and written on the main thread.**
+- `login()` and `logout()` must be called on the main thread
+  (`dispatchPrecondition` checks it). `login()` sets `connecting` and starts the
+  network work in `loginTask`.
+- **Every login and logout increments `attempt`.** Background code changes state
+  only through `ifCurrent(_:_:)` or `setState(_:error:ifCurrent:)`, which run
+  on the main thread and do nothing when `attempt` has changed in the meantime.
+  So a click while *connecting* (which logs out) cannot be undone by the login
+  that finishes afterwards, and a late keepalive or logout answer cannot
+  overwrite a newer session. `logout()` also cancels `loginTask`.
 - The keepalive loop is a `Task` stored in `keepAliveTask`. `logout()` and a
   new `startKeepAlive` cancel it. It sleeps for 30 seconds between requests.
 - `logout()` resets local state at once (so the icon changes immediately) and
   sends the logout request in a `Task.detached`, which it returns.
+- `KeychainHelper`'s in-memory cache is used from the main thread and from the
+  login task, so it is protected with an `NSLock`.
 - **Quitting** goes through `AppDelegate.applicationShouldTerminate`. If there
   is an active session, it returns `.terminateLater`, waits for the logout task
   (request timeout 3 s), and then calls `reply(toApplicationShouldTerminate:)`.
@@ -500,10 +525,16 @@ known regions.
 | **Delegate** | `AppDelegate`, `CertificateTrustDelegate`, `NSWindowDelegate` on `StatusBarController` | Standard Cocoa hooks for app life cycle, TLS challenges and window closing. |
 | **AppKit host + SwiftUI content** | `makePanel(title:rootView:)` → `NSPanel` + `NSHostingView` | AppKit gives full control over the menu bar item and panels; SwiftUI keeps the forms short. |
 | **Dependency injection (light)** | Service passed to `StatusBarController(service:)` and to views via `.environmentObject` | No singletons for the service; one instance, made in `AppDelegate`. |
-| **Namespace enum** | `KeychainHelper`, `CertificateTrustStore` | A caseless `enum` with `static` members groups stateless helpers that must not be instantiated. |
+| **Namespace enum** | `KeychainHelper`, `CertificateTrustStore`, `DefaultsKey`, `KeychainKey` | A caseless `enum` with `static` members groups stateless helpers that must not be instantiated. |
 | **Trust on first use + pinning** | `CertificateTrust.swift` | Safe use of self-signed certificates; see [section 6](#6-certificate-trust). |
 | **Cache-aside** | `KeychainHelper.cache` | Avoids repeated Keychain prompts. |
 | **Lazy window creation** | `preferencesWindow` / `aboutWindow` | Windows are made on first use and released on close (`windowWillClose`). |
+| **Rules as data (configurable profile)** | `PortalProfile`, `ResponseRule`, `evaluateLogin` / `isSessionExpired` / `evaluateLogout` | Firmware differences are settings, not code: rules in a fixed order (failure, success, built-in detection), editable in *Settings → Portal*. See [section 5](#5-the-firewall-protocol). |
+| **Pure functions, shared with the CLI** | `static` request builders and verdicts in `CaptivePortalService`, `PortalProfile` | No state, so `zwual-probe` compiles the same files and reaches the same verdicts as the app; also the natural unit-test targets. |
+| **Tolerant reader** | `PortalProfile.init(from:)` | Decodes field by field: a profile JSON with missing keys (older version, hand-written) keeps the defaults. |
+| **Session snapshot** | `profile`, `gwAddr`, `mpIdx` in `CaptivePortalService` | Read once at login; a change in Settings does not affect a running session. |
+| **Generation counter** | `attempt`, `ifCurrent(_:_:)` | Stale results of an overtaken login, keepalive or logout are dropped; see [section 8](#8-concurrency-and-threading). |
+| **Edit buffer (draft)** | `PortalDraft` in `PreferencesView` | The form edits rules as text, so typing a new line is not undone by converting on every keystroke. |
 
 ---
 
@@ -516,9 +547,13 @@ There is no linter configuration. Follow the existing code:
   (`let url  = …` / `let user = …`), as in the existing code.
 - **Naming:** Swift API Design Guidelines. `UpperCamelCase` types,
   `lowerCamelCase` everything else, and argument labels that read as English
-  (`acceptedFingerprint(forHost:)`, `checkCertificate(urlString:)`).
+  (`acceptedFingerprint(forHost:)`, `checkCertificate(urlString:)`). No `get`
+  prefix (`password(forKey:)`), and no one-letter names outside short closures
+  and drawing math.
 - **Access control:** make everything `private` unless another type needs it.
-  Use `final` for classes that are not meant to be subclassed.
+  State that others may read but only the owner may change is `private(set)`.
+  Use `final` for classes that are not meant to be subclassed (all classes in
+  the app are). Code that `zwual-probe` uses stays internal.
 - **Structure:** group code inside a type with `// MARK: - Section` comments
   (*Login*, *Logout*, *Keepalive*, *Certificates*, …).
 - **Errors:** errors are not thrown out of the service. Connection problems
@@ -534,8 +569,8 @@ There is no linter configuration. Follow the existing code:
   `certificateSummary`) and helper functions (`untrustedCertificateBox(_:)`)
   instead of one long `body`. Fixed widths on the root view; the panel takes
   its size from the view (`fittingSize`).
-- **Comments:** explain *why*, not *what*. Older comments are partly in Dutch;
-  write new comments in English, since this is a public repository.
+- **Comments:** explain *why*, not *what*. Write them in English, since this is
+  a public repository.
 - **Strings:** all user-visible text must be localizable (see
   [section 9](#9-localization)).
 
@@ -609,10 +644,13 @@ The menu bar icon is separate: it is drawn in
 ## 14. Releasing
 
 1. Set the version in the target's build settings:
-   `MARKETING_VERSION` (e.g. `0.9`, shown to users) and
-   `CURRENT_PROJECT_VERSION` (build number; App Store Connect requires it to be
-   numeric and higher than the last upload). Info.plist reads both through
-   `$(…)` variables, and the About window shows them.
+   `MARKETING_VERSION` (vX.Y, shown to users; enter it without the `v`) and
+   `CURRENT_PROJECT_VERSION`, the build number (YYYYMMDD##): the date of the
+   build followed by a two-digit counter that starts at `01` for each day, for
+   example the second build of a day ends in `02`. App Store Connect requires it
+   to be numeric and higher than the last upload, which this format guarantees.
+   Info.plist reads both through `$(…)` variables, and the About window shows
+   them as *Version X.Y (YYYYMMDD##)*.
 2. Check that `Localizable.xcstrings` has no untranslated or stale keys.
 3. *Product → Archive* in Xcode, then *Distribute App → App Store Connect*.
 4. In the App Review notes, explain:

@@ -1,13 +1,20 @@
 import Security
 import Foundation
 
+/// Account names of the items ZWUAL stores in the Keychain.
+enum KeychainKey {
+    static let password = "captivePortalPassword"
+}
+
 enum KeychainHelper {
     private static let service = Bundle.main.bundleIdentifier ?? "ZWUAL"
-    // Geheugen-cache: na de eerste Keychain-lezing (één prompt) geen nieuwe lezingen meer
+    // In-memory cache: after the first Keychain read (one prompt at most) the Keychain
+    // is not read again. Used from the main thread and from the login task, so locked.
     private static var cache: [String: String] = [:]
+    private static let lock = NSLock()
 
     static func save(password: String, forKey key: String) {
-        cache[key] = password
+        lock.withLock { cache[key] = password }
         let data = Data(password.utf8)
         let query: [CFString: Any] = [
             kSecClass:       kSecClassGenericPassword,
@@ -19,8 +26,8 @@ enum KeychainHelper {
         SecItemAdd(query as CFDictionary, nil)
     }
 
-    static func getPassword(forKey key: String) -> String? {
-        if let cached = cache[key] { return cached }
+    static func password(forKey key: String) -> String? {
+        if let cached = lock.withLock({ cache[key] }) { return cached }
         let query: [CFString: Any] = [
             kSecClass:       kSecClassGenericPassword,
             kSecAttrService: service,
@@ -33,13 +40,13 @@ enum KeychainHelper {
               let data = result as? Data,
               let password = String(data: data, encoding: .utf8)
         else { return nil }
-        cache[key] = password
+        lock.withLock { cache[key] = password }
         return password
     }
 
     /// Whether a password is stored, without reading the secret itself.
     static func hasPassword(forKey key: String) -> Bool {
-        if cache[key] != nil { return true }
+        if lock.withLock({ cache[key] != nil }) { return true }
         let query: [CFString: Any] = [
             kSecClass:       kSecClassGenericPassword,
             kSecAttrService: service,
@@ -50,7 +57,7 @@ enum KeychainHelper {
     }
 
     static func delete(forKey key: String) {
-        cache.removeValue(forKey: key)
+        _ = lock.withLock { cache.removeValue(forKey: key) }
         let query: [CFString: Any] = [
             kSecClass:       kSecClassGenericPassword,
             kSecAttrService: service,

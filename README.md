@@ -44,8 +44,8 @@ your Mac.
 
 #### Portal tab (advanced)
 
-This tab is for administrators and is hidden by default; the
-[developer guide](DEVELOPER.md) explains how to show it. Leave it alone unless
+This tab is for administrators and is hidden by default; hold the pointer over
+the shield at the top of Settings to see how to show it. Leave it alone unless
 ZWUAL does not work with your firewall, or your IT administrator gives you
 different settings. It has two parts:
 
@@ -71,8 +71,7 @@ different settings. It has two parts:
 
 **Copy profile** and **Paste profile** copy all Portal settings to and from the
 clipboard, so you can pass them to a colleague or get them from your
-administrator. Administrators can find the right settings for a firewall with
-the `zwual-probe` tool, described in the [developer guide](DEVELOPER.md).
+administrator.
 
 ## How it works
 
@@ -108,11 +107,6 @@ browser:
 
 ZWUAL is available in **English** and **Dutch** and follows the language of
 macOS. For other languages it shows English.
-
-## For developers
-
-How to build the app, how the code is organized, and how to change it is
-described in [DEVELOPER.md](DEVELOPER.md).
 
 ## License
 

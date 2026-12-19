@@ -8,29 +8,37 @@ enum ConnectionState {
     case failed
 }
 
-class CaptivePortalService: ObservableObject {
-    @Published var state: ConnectionState = .disconnected
-    @Published var lastError: String?
+final class CaptivePortalService: ObservableObject {
+    @Published private(set) var state: ConnectionState = .disconnected
+    @Published private(set) var lastError: String?
     /// Set when the last login failed because the server's certificate is not trusted.
-    @Published var untrustedCertificate: CertificateInfo?
+    @Published private(set) var untrustedCertificate: CertificateInfo?
     /// Set when the firewall rejected the login (wrong password, locked out, quota, …).
-    @Published var loginError: String?
+    @Published private(set) var loginError: String?
 
     private var urlSession: URLSession
     private let trustDelegate = CertificateTrustDelegate()
-    private var keepAliveTask: Task<Void, Never>?
 
-    // Bewaard na het ophalen van de login-pagina
+    // Session state. Only read and written on the main thread: `login()` and
+    // `logout()` are called there, and the login task writes through `ifCurrent`.
+    private var loginTask: Task<Void, Never>?
+    private var keepAliveTask: Task<Void, Never>?
+    /// Counts logins and logouts. A login task that is overtaken by a logout or a newer
+    /// login (for example a click while connecting) must not change the state anymore.
+    private var attempt = 0
+    // Found on the login page; the logout request needs them.
     private var gwAddr: URL?
     private var mpIdx: String = "0"
     /// The portal profile of the current session, read at login, so a change in
     /// Settings does not change the URLs of a session that is already running.
     private var profile = PortalProfile.default
 
+    private static let keepAliveInterval: UInt64 = 30_000_000_000   // 30 seconds, in ns
+
     var isConfigured: Bool {
         let url  = UserDefaults.standard.string(forKey: DefaultsKey.loginURL) ?? ""
         let user = UserDefaults.standard.string(forKey: DefaultsKey.username) ?? ""
-        let pass = KeychainHelper.getPassword(forKey: "captivePortalPassword") ?? ""
+        let pass = KeychainHelper.password(forKey: KeychainKey.password) ?? ""
         return !url.isEmpty && !user.isEmpty && !pass.isEmpty
     }
 
@@ -49,48 +57,64 @@ class CaptivePortalService: ObservableObject {
 
     // MARK: - Login
 
-    func login() async {
+    /// Starts a login in the background. Call on the main thread. A logout, or a new
+    /// login, cancels it and discards its result.
+    func login() {
+        dispatchPrecondition(condition: .onQueue(.main))
+        loginTask?.cancel()
+        attempt += 1
+        let attempt = attempt
+        state = .connecting
+        lastError = nil
+        untrustedCertificate = nil
+        loginError = nil
+        loginTask = Task.detached { [weak self] in
+            await self?.performLogin(attempt: attempt)
+        }
+    }
+
+    private func performLogin(attempt: Int) async {
         guard
             let loginURLString = UserDefaults.standard.string(forKey: DefaultsKey.loginURL), !loginURLString.isEmpty,
             let username = UserDefaults.standard.string(forKey: DefaultsKey.username), !username.isEmpty,
-            let password = KeychainHelper.getPassword(forKey: "captivePortalPassword"), !password.isEmpty,
+            let password = KeychainHelper.password(forKey: KeychainKey.password), !password.isEmpty,
             let loginURL = URL(string: loginURLString)
         else {
-            await setState(.failed, error: String(localized: "Configuration incomplete"))
+            await setState(.failed, error: String(localized: "Configuration incomplete"), ifCurrent: attempt)
             return
         }
 
         let profile = PortalProfile.load()
-        await setState(.connecting, error: nil)
         trustDelegate.reset()
-        await MainActor.run {
-            self.untrustedCertificate = nil
-            self.loginError = nil
-        }
 
         do {
-            // Stap 1: Haal de login-pagina op om gw_addr en mp_idx te achterhalen.
-            // De Captive Portal stuurt de browser naar login.html?gw_addr=...&mp_idx=...
+            // Step 1: fetch the login page to find gw_addr and mp_idx. The captive
+            // portal redirects the browser to login.html?gw_addr=…&mp_idx=…
             var pageReq = URLRequest(url: loginURL)
             pageReq.setValue(Self.browserUserAgent, forHTTPHeaderField: "User-Agent")
             let (_, pageResponse) = try await urlSession.data(for: pageReq)
 
-            // Na redirects staat gw_addr en mp_idx in de finale URL
+            // After the redirects, gw_addr and mp_idx are in the final URL
             let resolvedGwAddr = Self.extractGwAddr(from: pageResponse, fallback: loginURL)
             let resolvedMpIdx  = Self.extractQueryParam("mp_idx", from: pageResponse) ?? "0"
 
             guard let postURL      = profile.loginURL(gwAddr: resolvedGwAddr, mpIdx: resolvedMpIdx),
                   let keepAliveURL = profile.keepAliveURL(gwAddr: resolvedGwAddr, mpIdx: resolvedMpIdx)
             else {
-                await setState(.failed, error: String(localized: "The portal URLs in Settings are not valid"))
+                await setState(.failed, error: String(localized: "The portal URLs in Settings are not valid"),
+                               ifCurrent: attempt)
                 return
             }
 
-            gwAddr = resolvedGwAddr
-            mpIdx  = resolvedMpIdx
-            self.profile = profile
+            // Stored before the login request, so a logout (or quitting) from here on
+            // also ends a session the firewall may be creating right now.
+            guard await ifCurrent(attempt, {
+                self.gwAddr  = resolvedGwAddr
+                self.mpIdx   = resolvedMpIdx
+                self.profile = profile
+            }) else { return }
 
-            // Stap 2: POST credentials naar {gw_addr}/weblogin.cgi (or the configured URL)
+            // Step 2: POST the credentials to {gw_addr}/weblogin.cgi (or the profile's URL)
             let loginReq = Self.makeLoginRequest(url: postURL, username: username,
                                                  password: password, mpIdx: resolvedMpIdx,
                                                  referer: loginURLString, profile: profile)
@@ -99,32 +123,46 @@ class CaptivePortalService: ObservableObject {
             let responseHTML = String(data: responseData, encoding: .utf8) ?? ""
 
             guard let http = httpResponse as? HTTPURLResponse else {
-                await setState(.failed, error: String(localized: "Invalid response from server"))
+                await setState(.failed, error: String(localized: "Invalid response from server"), ifCurrent: attempt)
                 return
             }
 
             let answer = ProbedResponse(finalURL: http.url, statusCode: http.statusCode, body: responseHTML)
             switch Self.evaluateLogin(answer, profile: profile) {
             case .success:
-                await setState(.connected, error: nil)
-                // Stap 3: Houd sessie levend via {gw_addr}/access.cgi?callback=getTimes
-                startKeepAlive(url: keepAliveURL)
+                await ifCurrent(attempt) {
+                    self.state = .connected
+                    self.lastError = nil
+                    // Step 3: keep the session alive via {gw_addr}/access.cgi?callback=getTimes
+                    self.startKeepAlive(url: keepAliveURL, profile: profile, attempt: attempt)
+                }
             case .rejected(let message):
-                // Firewall said no: back to "not connected" and show the reason in Settings
-                gwAddr = nil
-                mpIdx  = "0"
-                await MainActor.run { self.loginError = message }
-                await setState(.disconnected, error: message)
+                // The firewall said no: back to "not connected", and show the reason in Settings
+                await ifCurrent(attempt) {
+                    self.gwAddr = nil
+                    self.mpIdx  = "0"
+                    self.loginError = message
+                    self.state = .disconnected
+                    self.lastError = message
+                }
             }
 
         } catch {
             if let cert = trustDelegate.rejectedCertificate {
-                await MainActor.run { self.untrustedCertificate = cert }
-                await setState(.failed, error: String(localized: "The certificate of \(cert.host) is not trusted. Review and accept it in Settings."))
+                await ifCurrent(attempt) {
+                    self.untrustedCertificate = cert
+                    self.state = .failed
+                    self.lastError = String(localized: "The certificate of \(cert.host) is not trusted. Review and accept it in Settings.")
+                }
             } else {
-                await setState(.failed, error: friendlyError(error, url: loginURLString))
+                await setState(.failed, error: friendlyError(error, url: loginURLString), ifCurrent: attempt)
             }
         }
+    }
+
+    /// Clears the firewall's last rejection, for example after new credentials are saved.
+    func clearLoginError() {
+        loginError = nil
     }
 
     // MARK: - Certificates
@@ -178,15 +216,21 @@ class CaptivePortalService: ObservableObject {
     /// True while there is a firewall session that a logout request should end.
     var hasActiveSession: Bool { gwAddr != nil }
 
-    /// Ends the session. Local state is reset at once; the logout request runs in the
-    /// background. The returned task finishes when that request is done (or timed out)
-    /// and the cookies are cleared, so callers such as app termination can wait for it.
+    /// Ends the session. Call on the main thread. Local state is reset at once; the
+    /// logout request runs in the background. The returned task finishes when that
+    /// request is done (or timed out) and the cookies are cleared, so callers such as
+    /// app termination can wait for it.
     @discardableResult
     func logout(timeout: TimeInterval = 8) -> Task<Void, Never> {
+        dispatchPrecondition(condition: .onQueue(.main))
+        attempt += 1   // a login still running drops its result
+        let attempt = attempt
+        loginTask?.cancel()
+        loginTask = nil
         keepAliveTask?.cancel()
         keepAliveTask = nil
 
-        // Leg gw_addr en mp_idx vast voordat we ze resetten
+        // Keep gw_addr and mp_idx for the request before resetting them
         let gw = gwAddr
         let mp = mpIdx
         let profile = profile
@@ -194,24 +238,22 @@ class CaptivePortalService: ObservableObject {
 
         gwAddr = nil
         mpIdx = "0"
+        state = .disconnected   // the icon turns white at once
+        lastError = nil
 
-        // UI direct naar wit
-        DispatchQueue.main.async {
-            self.state = .disconnected
-            self.lastError = nil
-        }
-
-        // POST logout naar de Captive Portal op de achtergrond.
-        // Cookies worden PAS gewist nadat het verzoek verstuurd is,
-        // zodat de Captive Portal de sessie herkent en correct uitlogt.
+        // The cookies are cleared only after the request, because the firewall
+        // identifies the session by its cookie.
         return Task.detached { [weak self] in
             let outcome = await Self.sendLogout(session: session, gwAddr: gw, mpIdx: mp,
                                                 profile: profile, timeout: timeout)
-            // Cookies wissen ná het verzoek
             await MainActor.run {
                 HTTPCookieStorage.shared.cookies?.forEach { HTTPCookieStorage.shared.deleteCookie($0) }
             }
-            if case .failed(let message) = outcome { await self?.reportLogoutFailure(message) }
+            if case .failed(let message) = outcome {
+                // Only the user's own logout rules can say "failed". Gray icon: the
+                // firewall may still let traffic through; a click logs in again.
+                await self?.setState(.failed, error: message, ifCurrent: attempt)
+            }
         }
     }
 
@@ -227,50 +269,40 @@ class CaptivePortalService: ObservableObject {
         return evaluateLogout(answer, profile: profile)
     }
 
-    /// Only the user's own logout rules can say "failed". Gray icon: the firewall may
-    /// still let traffic through; a click logs in again.
-    private func reportLogoutFailure(_ message: String) async {
-        await MainActor.run {
-            guard self.state == .disconnected else { return }
-            self.state = .failed
-            self.lastError = message
-        }
-    }
-
     // MARK: - Keepalive
 
-    private func startKeepAlive(url: URL) {
+    /// Called on the main thread, from `ifCurrent`.
+    private func startKeepAlive(url: URL, profile: PortalProfile, attempt: Int) {
         keepAliveTask?.cancel()
-        keepAliveTask = Task {
+        keepAliveTask = Task.detached { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000) // 30 seconden
-                guard !Task.isCancelled else { break }
-                await sendKeepAlive(url: url)
+                try? await Task.sleep(nanoseconds: Self.keepAliveInterval)
+                guard !Task.isCancelled, let self else { break }
+                guard await self.keepAliveSaysExpired(url: url, profile: profile) else { continue }
+                await self.setState(.disconnected,
+                                    error: String(localized: "Session expired — click to log in again"),
+                                    ifCurrent: attempt)
+                break
             }
         }
     }
 
-    private func sendKeepAlive(url: URL) async {
-        do {
-            var req = URLRequest(url: url)
-            req.setValue(Self.browserUserAgent, forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await urlSession.data(for: req)
-            if let http = response as? HTTPURLResponse {
-                let body = String(data: data, encoding: .utf8) ?? ""
-                let answer = ProbedResponse(finalURL: http.url, statusCode: http.statusCode, body: body)
-                if Self.isSessionExpired(answer, keepAliveURL: url, profile: profile) {
-                    await setState(.disconnected, error: String(localized: "Session expired — click to log in again"))
-                    keepAliveTask?.cancel()
-                }
-            }
-        } catch {
-            // Tijdelijk netwerkprobleem — volgende poging over 30 seconden
-        }
+    /// Sends one keepalive. A network error is not an expired session: the next try
+    /// comes after the next interval.
+    private func keepAliveSaysExpired(url: URL, profile: PortalProfile) async -> Bool {
+        var req = URLRequest(url: url)
+        req.setValue(Self.browserUserAgent, forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await urlSession.data(for: req),
+              let http = response as? HTTPURLResponse
+        else { return false }
+        let body = String(data: data, encoding: .utf8) ?? ""
+        let answer = ProbedResponse(finalURL: http.url, statusCode: http.statusCode, body: body)
+        return Self.isSessionExpired(answer, keepAliveURL: url, profile: profile)
     }
 
     // MARK: - URL helpers
 
-    /// Extraheer gw_addr uit de response URL (na redirects) of leid het af van de login-URL.
+    /// gw_addr from the response URL (after redirects), or derived from the login URL.
     static func extractGwAddr(from response: URLResponse, fallback: URL) -> URL {
         if let respURL = response.url,
            let components = URLComponents(url: respURL, resolvingAgainstBaseURL: false),
@@ -278,7 +310,7 @@ class CaptivePortalService: ObservableObject {
            let gwURL = URL(string: gwParam) {
             return gwURL
         }
-        // Fallback: scheme+host+port van de geconfigureerde URL
+        // Fallback: scheme + host + port of the configured URL
         if var comps = URLComponents(url: fallback, resolvingAgainstBaseURL: false) {
             comps.path = ""
             comps.queryItems = nil
@@ -295,21 +327,30 @@ class CaptivePortalService: ObservableObject {
         return items.first(where: { $0.name == name })?.value
     }
 
-    // MARK: - State helper
+    // MARK: - State helpers
 
-    private func setState(_ newState: ConnectionState, error: String?) async {
+    /// Runs `update` on the main thread, unless a logout or a newer login started after
+    /// login `attempt`. Returns whether it ran.
+    @discardableResult
+    private func ifCurrent(_ attempt: Int, _ update: @escaping () -> Void) async -> Bool {
         await MainActor.run {
+            guard attempt == self.attempt else { return false }
+            update()
+            return true
+        }
+    }
+
+    private func setState(_ newState: ConnectionState, error: String?, ifCurrent attempt: Int) async {
+        await ifCurrent(attempt) {
             self.state = newState
             self.lastError = error
         }
     }
 
-    // MARK: - Response parsing
+    // MARK: - Requests (shared with the zwual-probe CLI)
 
     static let browserUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-
-    // MARK: - Requests (shared with the zwual-probe CLI)
 
     /// `POST {gw_addr}/weblogin.cgi` (or the profile's login URL) with the credentials,
     /// in the profile's login body.
@@ -357,13 +398,13 @@ class CaptivePortalService: ObservableObject {
     /// matches → success, even when the built-in detection would say no. Success rules
     /// configured but none matches → rejected. No rules decide → built-in detection.
     /// When rejecting, the built-in message is used if it has one (e.g. from `error_num`).
-    static func evaluateLogin(_ r: ProbedResponse, profile: PortalProfile) -> LoginOutcome {
-        let builtIn = evaluateLoginResponse(finalURL: r.finalURL, statusCode: r.statusCode, html: r.body)
-        if let rule = ResponseRule.firstMatch(in: profile.loginFailure, for: r) {
+    static func evaluateLogin(_ response: ProbedResponse, profile: PortalProfile) -> LoginOutcome {
+        let builtIn = evaluateLoginResponse(finalURL: response.finalURL, statusCode: response.statusCode, html: response.body)
+        if let rule = ResponseRule.firstMatch(in: profile.loginFailure, for: response) {
             if case .rejected = builtIn { return builtIn }
             return .rejected(String(localized: "Login failed: the answer matches the failure rule “\(rule.description)”."))
         }
-        if ResponseRule.firstMatch(in: profile.loginSuccess, for: r) != nil { return .success }
+        if ResponseRule.firstMatch(in: profile.loginSuccess, for: response) != nil { return .success }
         if profile.loginSuccess.contains(where: { ResponseRule($0) != nil }) {
             if case .rejected = builtIn { return builtIn }
             return .rejected(String(localized: "Login failed: the answer matches none of the success rules."))
@@ -373,21 +414,21 @@ class CaptivePortalService: ObservableObject {
 
     /// Keepalive verdict, same order as `evaluateLogin`: expired rules, then active
     /// rules (configured but none matches → expired), then the built-in detection.
-    static func isSessionExpired(_ r: ProbedResponse, keepAliveURL: URL, profile: PortalProfile) -> Bool {
-        if ResponseRule.firstMatch(in: profile.sessionExpired, for: r) != nil { return true }
-        if ResponseRule.firstMatch(in: profile.sessionActive, for: r) != nil { return false }
+    static func isSessionExpired(_ response: ProbedResponse, keepAliveURL: URL, profile: PortalProfile) -> Bool {
+        if ResponseRule.firstMatch(in: profile.sessionExpired, for: response) != nil { return true }
+        if ResponseRule.firstMatch(in: profile.sessionActive, for: response) != nil { return false }
         if profile.sessionActive.contains(where: { ResponseRule($0) != nil }) { return true }
-        return isSessionExpired(statusCode: r.statusCode, body: r.body, finalURL: r.finalURL,
+        return isSessionExpired(statusCode: response.statusCode, body: response.body, finalURL: response.finalURL,
                                 expectedPage: keepAliveURL.lastPathComponent)
     }
 
     /// Logout verdict: failure rules, then success rules (configured but none
     /// matches → failed), otherwise unknown.
-    static func evaluateLogout(_ r: ProbedResponse, profile: PortalProfile) -> LogoutOutcome {
-        if let rule = ResponseRule.firstMatch(in: profile.logoutFailure, for: r) {
+    static func evaluateLogout(_ response: ProbedResponse, profile: PortalProfile) -> LogoutOutcome {
+        if let rule = ResponseRule.firstMatch(in: profile.logoutFailure, for: response) {
             return .failed(String(localized: "The firewall did not confirm the logout (failure rule “\(rule.description)” matched)."))
         }
-        if ResponseRule.firstMatch(in: profile.logoutSuccess, for: r) != nil { return .success }
+        if ResponseRule.firstMatch(in: profile.logoutSuccess, for: response) != nil { return .success }
         if profile.logoutSuccess.contains(where: { ResponseRule($0) != nil }) {
             return .failed(String(localized: "The firewall did not confirm the logout (no success rule matched)."))
         }
