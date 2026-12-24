@@ -212,16 +212,6 @@
         }
       }
     },
-    "Developer:": {
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ontwikkelaar:"
-          }
-        }
-      }
-    },
     "E-mail:": {
       "localizations": {
         "nl": {
@@ -862,16 +852,6 @@
         }
       }
     },
-    "Version %@ (%@)": {
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versie %@ (%@)"
-          }
-        }
-      }
-    },
     "You are not allowed to log in. Contact your administrator.": {
       "localizations": {
         "nl": {
@@ -928,6 +908,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "gebruikersnaam"
+          }
+        }
+      }
+    },
+    "The login page uses HTTPS, but asks to send your password unencrypted (HTTP). ZWUAL did not send it. Contact your administrator.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De inlogpagina gebruikt HTTPS, maar vraagt je wachtwoord onversleuteld (HTTP) te versturen. ZWUAL heeft het niet verstuurd. Neem contact op met je beheerder."
+          }
+        }
+      }
+    },
+    "The password could not be saved in the Keychain: %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het wachtwoord kon niet in de sleutelhanger worden bewaard: %@"
+          }
+        }
+      }
+    },
+    "Author:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auteur:"
+          }
+        }
+      }
+    },
+    "Copyright:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copyright:"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algemeen"
+          }
+        }
+      }
+    },
+    "Language:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taal:"
+          }
+        }
+      }
+    },
+    "Theme:": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thema:"
+          }
+        }
+      }
+    },
+    "System default": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemstandaard"
+          }
+        }
+      }
+    },
+    "System": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeem"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licht"
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donker"
+          }
+        }
+      }
+    },
+    "Quit and reopen ZWUAL to use the new language.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop ZWUAL en open het opnieuw om de nieuwe taal te gebruiken."
           }
         }
       }

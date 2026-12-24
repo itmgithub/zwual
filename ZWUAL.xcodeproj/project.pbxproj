@@ -20,6 +20,56 @@
 		A1000000000000000000AA27 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA26 /* LICENSE.txt */; };
 		A1000000000000000000AA29 /* CertificateTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA28 /* CertificateTrust.swift */; };
 		A1000000000000000000AA41 /* PortalProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA40 /* PortalProfile.swift */; };
+		A1000000000000000000AA51 /* ConnectionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA50 /* ConnectionState.swift */; };
+		A1000000000000000000AA53 /* CaptivePortalService+Login.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA52 /* CaptivePortalService+Login.swift */; };
+		A1000000000000000000AA55 /* CaptivePortalService+Certificates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA54 /* CaptivePortalService+Certificates.swift */; };
+		A1000000000000000000AA57 /* CaptivePortalService+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA56 /* CaptivePortalService+Requests.swift */; };
+		A1000000000000000000AA59 /* CaptivePortalService+Verdicts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA58 /* CaptivePortalService+Verdicts.swift */; };
+		A1000000000000000000AA5B /* CaptivePortalService+PageParsing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA5A /* CaptivePortalService+PageParsing.swift */; };
+		A1000000000000000000AA5D /* CaptivePortalService+Messages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA5C /* CaptivePortalService+Messages.swift */; };
+		A1000000000000000000AA5F /* DefaultsKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA5E /* DefaultsKey.swift */; };
+		A1000000000000000000AA61 /* ResponseRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA60 /* ResponseRule.swift */; };
+		A1000000000000000000AA63 /* FirewallIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA62 /* FirewallIcon.swift */; };
+		A1000000000000000000AA65 /* PortalDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA64 /* PortalDraft.swift */; };
+		A1000000000000000000AA67 /* AccountSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA66 /* AccountSettingsTab.swift */; };
+		A1000000000000000000AA69 /* PortalSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA68 /* PortalSettingsTab.swift */; };
+		A1000000000000000000AA6B /* UntrustedCertificateBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA6A /* UntrustedCertificateBox.swift */; };
+		A10000000000000000000102 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000101 /* AppTheme.swift */; };
+		A10000000000000000000104 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000103 /* AppLanguage.swift */; };
+		A10000000000000000000106 /* GeneralSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000105 /* GeneralSettingsTab.swift */; };
+		A10000000000000000000107 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA12 /* AppDelegate.swift */; };
+		A10000000000000000000108 /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA14 /* StatusBarController.swift */; };
+		A10000000000000000000109 /* CaptivePortalService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA16 /* CaptivePortalService.swift */; };
+		A1000000000000000000010A /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA18 /* KeychainHelper.swift */; };
+		A1000000000000000000010B /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA1A /* PreferencesView.swift */; };
+		A1000000000000000000010C /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA24 /* AboutView.swift */; };
+		A1000000000000000000010D /* CertificateTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA28 /* CertificateTrust.swift */; };
+		A1000000000000000000010E /* PortalProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA40 /* PortalProfile.swift */; };
+		A1000000000000000000010F /* ConnectionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA50 /* ConnectionState.swift */; };
+		A10000000000000000000110 /* CaptivePortalService+Login.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA52 /* CaptivePortalService+Login.swift */; };
+		A10000000000000000000111 /* CaptivePortalService+Certificates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA54 /* CaptivePortalService+Certificates.swift */; };
+		A10000000000000000000112 /* CaptivePortalService+Requests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA56 /* CaptivePortalService+Requests.swift */; };
+		A10000000000000000000113 /* CaptivePortalService+Verdicts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA58 /* CaptivePortalService+Verdicts.swift */; };
+		A10000000000000000000114 /* CaptivePortalService+PageParsing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA5A /* CaptivePortalService+PageParsing.swift */; };
+		A10000000000000000000115 /* CaptivePortalService+Messages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA5C /* CaptivePortalService+Messages.swift */; };
+		A10000000000000000000116 /* DefaultsKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA5E /* DefaultsKey.swift */; };
+		A10000000000000000000117 /* ResponseRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA60 /* ResponseRule.swift */; };
+		A10000000000000000000118 /* FirewallIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA62 /* FirewallIcon.swift */; };
+		A10000000000000000000119 /* PortalDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA64 /* PortalDraft.swift */; };
+		A1000000000000000000011A /* AccountSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA66 /* AccountSettingsTab.swift */; };
+		A1000000000000000000011B /* PortalSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA68 /* PortalSettingsTab.swift */; };
+		A1000000000000000000011C /* UntrustedCertificateBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000AA6A /* UntrustedCertificateBox.swift */; };
+		A1000000000000000000011D /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000101 /* AppTheme.swift */; };
+		A1000000000000000000011E /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000103 /* AppLanguage.swift */; };
+		A1000000000000000000011F /* GeneralSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000105 /* GeneralSettingsTab.swift */; };
+		A10000000000000000000121 /* CertificateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000120 /* CertificateTests.swift */; };
+		A10000000000000000000123 /* RuleAndProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000122 /* RuleAndProfileTests.swift */; };
+		A10000000000000000000125 /* ServiceLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000124 /* ServiceLoginTests.swift */; };
+		A10000000000000000000127 /* ServiceSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000126 /* ServiceSessionTests.swift */; };
+		A10000000000000000000129 /* SettingsStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000128 /* SettingsStorageTests.swift */; };
+		A1000000000000000000012B /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000012A /* TestSupport.swift */; };
+		A1000000000000000000012D /* VerdictTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000012C /* VerdictTests.swift */; };
+		A1000000000000000000012F /* WindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000012E /* WindowTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +89,33 @@
 		A1000000000000000000AA26 /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000AA28 /* CertificateTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateTrust.swift; sourceTree = "<group>"; };
 		A1000000000000000000AA40 /* PortalProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalProfile.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA50 /* ConnectionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionState.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA52 /* CaptivePortalService+Login.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptivePortalService+Login.swift"; sourceTree = "<group>"; };
+		A1000000000000000000AA54 /* CaptivePortalService+Certificates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptivePortalService+Certificates.swift"; sourceTree = "<group>"; };
+		A1000000000000000000AA56 /* CaptivePortalService+Requests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptivePortalService+Requests.swift"; sourceTree = "<group>"; };
+		A1000000000000000000AA58 /* CaptivePortalService+Verdicts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptivePortalService+Verdicts.swift"; sourceTree = "<group>"; };
+		A1000000000000000000AA5A /* CaptivePortalService+PageParsing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptivePortalService+PageParsing.swift"; sourceTree = "<group>"; };
+		A1000000000000000000AA5C /* CaptivePortalService+Messages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptivePortalService+Messages.swift"; sourceTree = "<group>"; };
+		A1000000000000000000AA5E /* DefaultsKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultsKey.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA60 /* ResponseRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponseRule.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA62 /* FirewallIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirewallIcon.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA64 /* PortalDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalDraft.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA66 /* AccountSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSettingsTab.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA68 /* PortalSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalSettingsTab.swift; sourceTree = "<group>"; };
+		A1000000000000000000AA6A /* UntrustedCertificateBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UntrustedCertificateBox.swift; sourceTree = "<group>"; };
+		A10000000000000000000101 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		A10000000000000000000103 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		A10000000000000000000105 /* GeneralSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsTab.swift; sourceTree = "<group>"; };
+		A10000000000000000000120 /* CertificateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000122 /* RuleAndProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleAndProfileTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000124 /* ServiceLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceLoginTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000126 /* ServiceSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceSessionTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000128 /* SettingsStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStorageTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000012A /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		A1000000000000000000012C /* VerdictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerdictTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000012E /* WindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000130 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000131 /* ZWUALTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZWUALTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +133,8 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000AA02 /* ZWUAL */,
+				A10000000000000000000132 /* ZWUALTests */,
+				A10000000000000000000133 /* Config */,
 				A1000000000000000000AA03 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -72,6 +151,23 @@
 				A1000000000000000000AA1A /* PreferencesView.swift */,
 				A1000000000000000000AA24 /* AboutView.swift */,
 				A1000000000000000000AA28 /* CertificateTrust.swift */,
+				A1000000000000000000AA50 /* ConnectionState.swift */,
+				A1000000000000000000AA52 /* CaptivePortalService+Login.swift */,
+				A1000000000000000000AA54 /* CaptivePortalService+Certificates.swift */,
+				A1000000000000000000AA56 /* CaptivePortalService+Requests.swift */,
+				A1000000000000000000AA58 /* CaptivePortalService+Verdicts.swift */,
+				A1000000000000000000AA5A /* CaptivePortalService+PageParsing.swift */,
+				A1000000000000000000AA5C /* CaptivePortalService+Messages.swift */,
+				A1000000000000000000AA5E /* DefaultsKey.swift */,
+				A1000000000000000000AA60 /* ResponseRule.swift */,
+				A1000000000000000000AA62 /* FirewallIcon.swift */,
+				A1000000000000000000AA64 /* PortalDraft.swift */,
+				A1000000000000000000AA66 /* AccountSettingsTab.swift */,
+				A1000000000000000000AA68 /* PortalSettingsTab.swift */,
+				A1000000000000000000AA6A /* UntrustedCertificateBox.swift */,
+				A10000000000000000000101 /* AppTheme.swift */,
+				A10000000000000000000103 /* AppLanguage.swift */,
+				A10000000000000000000105 /* GeneralSettingsTab.swift */,
 				A1000000000000000000AA1E /* Assets.xcassets */,
 				A1000000000000000000AA20 /* Localizable.xcstrings */,
 				A1000000000000000000AA22 /* InfoPlist.xcstrings */,
@@ -86,8 +182,32 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000AA0E /* ZWUAL.app */,
+				A10000000000000000000131 /* ZWUALTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000132 /* ZWUALTests */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000120 /* CertificateTests.swift */,
+				A10000000000000000000122 /* RuleAndProfileTests.swift */,
+				A10000000000000000000124 /* ServiceLoginTests.swift */,
+				A10000000000000000000126 /* ServiceSessionTests.swift */,
+				A10000000000000000000128 /* SettingsStorageTests.swift */,
+				A1000000000000000000012A /* TestSupport.swift */,
+				A1000000000000000000012C /* VerdictTests.swift */,
+				A1000000000000000000012E /* WindowTests.swift */,
+			);
+			path = ZWUALTests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000133 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000130 /* Version.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -109,6 +229,21 @@
 			productName = ZWUAL;
 			productReference = A1000000000000000000AA0E /* ZWUAL.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000134 /* ZWUALTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000136 /* Build configuration list for PBXNativeTarget "ZWUALTests" */;
+			buildPhases = (
+				A10000000000000000000135 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ZWUALTests;
+			productName = ZWUALTests;
+			productReference = A10000000000000000000131 /* ZWUALTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -141,6 +276,7 @@
 			projectRoot = "";
 			targets = (
 				A1000000000000000000AA04 /* ZWUAL */,
+				A10000000000000000000134 /* ZWUALTests */,
 			);
 		};
 /* End PBXProject section */
@@ -173,6 +309,63 @@
 				A1000000000000000000AA1B /* PreferencesView.swift in Sources */,
 				A1000000000000000000AA25 /* AboutView.swift in Sources */,
 				A1000000000000000000AA29 /* CertificateTrust.swift in Sources */,
+				A1000000000000000000AA51 /* ConnectionState.swift in Sources */,
+				A1000000000000000000AA53 /* CaptivePortalService+Login.swift in Sources */,
+				A1000000000000000000AA55 /* CaptivePortalService+Certificates.swift in Sources */,
+				A1000000000000000000AA57 /* CaptivePortalService+Requests.swift in Sources */,
+				A1000000000000000000AA59 /* CaptivePortalService+Verdicts.swift in Sources */,
+				A1000000000000000000AA5B /* CaptivePortalService+PageParsing.swift in Sources */,
+				A1000000000000000000AA5D /* CaptivePortalService+Messages.swift in Sources */,
+				A1000000000000000000AA5F /* DefaultsKey.swift in Sources */,
+				A1000000000000000000AA61 /* ResponseRule.swift in Sources */,
+				A1000000000000000000AA63 /* FirewallIcon.swift in Sources */,
+				A1000000000000000000AA65 /* PortalDraft.swift in Sources */,
+				A1000000000000000000AA67 /* AccountSettingsTab.swift in Sources */,
+				A1000000000000000000AA69 /* PortalSettingsTab.swift in Sources */,
+				A1000000000000000000AA6B /* UntrustedCertificateBox.swift in Sources */,
+				A10000000000000000000102 /* AppTheme.swift in Sources */,
+				A10000000000000000000104 /* AppLanguage.swift in Sources */,
+				A10000000000000000000106 /* GeneralSettingsTab.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000135 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000107 /* AppDelegate.swift in Sources */,
+				A10000000000000000000108 /* StatusBarController.swift in Sources */,
+				A10000000000000000000109 /* CaptivePortalService.swift in Sources */,
+				A1000000000000000000010A /* KeychainHelper.swift in Sources */,
+				A1000000000000000000010B /* PreferencesView.swift in Sources */,
+				A1000000000000000000010C /* AboutView.swift in Sources */,
+				A1000000000000000000010D /* CertificateTrust.swift in Sources */,
+				A1000000000000000000010E /* PortalProfile.swift in Sources */,
+				A1000000000000000000010F /* ConnectionState.swift in Sources */,
+				A10000000000000000000110 /* CaptivePortalService+Login.swift in Sources */,
+				A10000000000000000000111 /* CaptivePortalService+Certificates.swift in Sources */,
+				A10000000000000000000112 /* CaptivePortalService+Requests.swift in Sources */,
+				A10000000000000000000113 /* CaptivePortalService+Verdicts.swift in Sources */,
+				A10000000000000000000114 /* CaptivePortalService+PageParsing.swift in Sources */,
+				A10000000000000000000115 /* CaptivePortalService+Messages.swift in Sources */,
+				A10000000000000000000116 /* DefaultsKey.swift in Sources */,
+				A10000000000000000000117 /* ResponseRule.swift in Sources */,
+				A10000000000000000000118 /* FirewallIcon.swift in Sources */,
+				A10000000000000000000119 /* PortalDraft.swift in Sources */,
+				A1000000000000000000011A /* AccountSettingsTab.swift in Sources */,
+				A1000000000000000000011B /* PortalSettingsTab.swift in Sources */,
+				A1000000000000000000011C /* UntrustedCertificateBox.swift in Sources */,
+				A1000000000000000000011D /* AppTheme.swift in Sources */,
+				A1000000000000000000011E /* AppLanguage.swift in Sources */,
+				A1000000000000000000011F /* GeneralSettingsTab.swift in Sources */,
+				A10000000000000000000121 /* CertificateTests.swift in Sources */,
+				A10000000000000000000123 /* RuleAndProfileTests.swift in Sources */,
+				A10000000000000000000125 /* ServiceLoginTests.swift in Sources */,
+				A10000000000000000000127 /* ServiceSessionTests.swift in Sources */,
+				A10000000000000000000129 /* SettingsStorageTests.swift in Sources */,
+				A1000000000000000000012B /* TestSupport.swift in Sources */,
+				A1000000000000000000012D /* VerdictTests.swift in Sources */,
+				A1000000000000000000012F /* WindowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,6 +374,7 @@
 /* Begin XCBuildConfiguration section */
 		A1000000000000000000AA08 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000130 /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -249,6 +443,7 @@
 		};
 		A1000000000000000000AA09 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000130 /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -317,7 +512,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2026121901;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -328,7 +522,6 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.notmi.zwual;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -347,7 +540,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2026121901;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -358,11 +550,42 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.notmi.zwual;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A10000000000000000000137 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = nl.notmi.zwual.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000138 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = nl.notmi.zwual.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -384,6 +607,15 @@
 			buildConfigurations = (
 				A1000000000000000000AA0A /* Debug */,
 				A1000000000000000000AA0C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000136 /* Build configuration list for PBXNativeTarget "ZWUALTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000137 /* Debug */,
+				A10000000000000000000138 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

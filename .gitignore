@@ -13,5 +13,3 @@ templates/
 
 # Built command-line tool (Tools/build-probe.sh)
 Tools/zwual-probe/zwual-probe
-
-Assets/

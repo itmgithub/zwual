@@ -27,7 +27,7 @@ diode symbol, and its color shows the connection state:
 - **Left click:** log in when not connected, log out when connected.
   On first use (nothing configured yet) it opens Settings.
 - **Right click:** menu with **Settings…** (⌘,), **About ZWUAL** (version,
-  developer, contact and license) and **Quit ZWUAL** (⌘Q).
+  author, contact and license) and **Quit ZWUAL** (⌘Q).
   Quitting logs you out first.
 
 ### Settings
@@ -39,8 +39,18 @@ diode symbol, and its color shows the connection state:
 | Password       | Your portal password. Stored in the macOS **Keychain**, never in plain text. Once saved it is never shown again: leave the field empty to keep it, or type a new one to replace it. |
 | Certificate    | Check the firewall's HTTPS certificate and, if it is self-signed, accept it. See *Security notes*. |
 
-These fields are on the **Account** tab. Your settings are stored only on
-your Mac.
+These fields are on the **Account** tab. Your settings are stored on your Mac
+and stay there when you move the app to the Trash; see
+*Removing ZWUAL and its data*.
+
+#### General tab
+
+| Setting  | Description |
+|----------|-------------|
+| Language | *System default*, English or Dutch. Quit and reopen ZWUAL to see the change. |
+| Theme    | *System*, *Light* or *Dark*. The menu bar icon always follows the menu bar. |
+
+These take effect without **Save**.
 
 #### Portal tab (advanced)
 
@@ -97,16 +107,44 @@ browser:
   certificate*. ZWUAL remembers that exact certificate for that firewall. If
   the firewall later shows a different certificate, the login fails and
   Settings opens so you can check it. *Forget* removes an accepted
-  certificate.
-- ZWUAL can also connect to firewalls that use plain HTTP or a self-signed
-  certificate. It checks certificates itself, as described above.
+  certificate at once, and logs you out if you are connected to that firewall.
+- If your login URL uses HTTPS, but the login page wants your password sent to a
+  plain HTTP address, ZWUAL refuses and tells you so. If your administrator is
+  sure that this is right, they can enter the full `http://` address in the
+  Portal tab.
+- ZWUAL can also connect to firewalls that use plain HTTP. Your username and
+  password are then sent over the network **unencrypted**, so use HTTPS if your
+  firewall supports it.
 - ZWUAL runs in the macOS App Sandbox: it can only make outgoing network
   connections and has no access to your files.
 
+## Removing ZWUAL and its data
+
+Moving ZWUAL to the Trash does **not** delete your password and settings. To
+remove everything:
+
+1. Right-click the menu bar icon and choose **Quit ZWUAL**. This also logs you
+   out.
+2. Move ZWUAL to the Trash.
+3. Open **Keychain Access** (search for it with Spotlight), select the *login*
+   keychain, search for `nl.notmi.zwual` and delete the item found. This is your
+   password.
+4. In the Finder, choose **Go → Go to Folder…**, enter `~/Library/Containers/`
+   and move the folder `nl.notmi.zwual` (the Finder may show it as *ZWUAL*) to
+   the Trash. It holds your settings, cache and cookies.
+5. Empty the Trash.
+
+If you want to reinstall ZWUAL with a clean start, restart your Mac first,
+because macOS can keep the old settings in memory.
+
+See the [privacy policy](zwual-privacy-policy.md) for what ZWUAL stores and
+which connections it makes.
+
 ## Languages
 
-ZWUAL is available in **English** and **Dutch** and follows the language of
-macOS. For other languages it shows English.
+ZWUAL is available in **English** and **Dutch**. It follows the language of
+macOS, unless you choose one in **Settings → General**. For other languages it
+shows English.
 
 ## License
 

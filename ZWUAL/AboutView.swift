@@ -6,7 +6,8 @@ struct AboutView: View {
 
     @State private var showLicense = false
 
-    private static let developer = "Mark Feenstra (Nobody Owns The Mess Intentionally)"
+    private static let author    = "Mark Feenstra"
+    private static let copyright = "(C)2026 (Nobody Owns The Mess Intentionally)"
     private static let email     = "zwual@notmi.nl"
 
     private var version: String {
@@ -28,7 +29,7 @@ struct AboutView: View {
                 Text("Zero Web User Agent — Login")
                     .font(.caption)
                     .foregroundColor(.secondary)
-                Text("Version \(version) (\(build))")
+                Text(verbatim: "v\(version) (\(build))")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -37,10 +38,15 @@ struct AboutView: View {
 
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
-                    Text("Developer:")
+                    Text("Author:")
                         .gridColumnAlignment(.trailing)
                         .foregroundColor(.secondary)
-                    Text(verbatim: Self.developer)
+                    Text(verbatim: Self.author)
+                }
+                GridRow {
+                    Text("Copyright:")
+                        .foregroundColor(.secondary)
+                    Text(verbatim: Self.copyright)
                 }
                 GridRow {
                     Text("E-mail:")
@@ -79,7 +85,7 @@ struct AboutView: View {
                 .keyboardShortcut(.defaultAction)
         }
         .padding(24)
-        .frame(width: 380)
+        .frame(width: 430)
     }
 }
 

@@ -10,6 +10,12 @@ struct CertificateInfo: Equatable {
     let subject: String
     let fingerprint: String   // SHA-256 of the DER data, "AB:CD:…"
 
+    init(host: String, subject: String, fingerprint: String) {
+        self.host = host.lowercased()
+        self.subject = subject
+        self.fingerprint = fingerprint
+    }
+
     init?(trust: SecTrust, host: String) {
         guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
               let leaf = chain.first
@@ -60,7 +66,7 @@ enum TrustDecision {
 /// Accepts certificates the system trusts, plus certificates whose fingerprint the
 /// user accepted for that host. Anything else is rejected and remembered, so the
 /// UI can show it and offer to accept it.
-final class CertificateTrustDelegate: NSObject, URLSessionDelegate {
+final class CertificateTrustDelegate: NSObject, URLSessionTaskDelegate {
     private let lock = NSLock()
     private var decisions: [String: TrustDecision] = [:]
 
@@ -114,6 +120,19 @@ final class CertificateTrustDelegate: NSObject, URLSessionDelegate {
         // 3. Unknown or changed invalid certificate: refuse.
         record(.untrusted(info), for: host)
         completionHandler(.cancelAuthenticationChallenge, nil)
+    }
+
+    /// Follows redirects, except one that would repeat a POST (the login, with the
+    /// password) from HTTPS to plain HTTP. The redirect itself is then the answer.
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        let downgrade = response.url?.scheme?.lowercased() == "https" && request.url?.scheme?.lowercased() != "https"
+        completionHandler(downgrade && request.httpMethod == "POST" ? nil : request)
     }
 
     private func record(_ decision: TrustDecision, for host: String) {

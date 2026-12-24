@@ -4,9 +4,12 @@
 set -e
 cd "$(dirname "$0")/.."
 swiftc -O -o Tools/zwual-probe/zwual-probe \
-    ZWUAL/CaptivePortalService.swift \
+    ZWUAL/ConnectionState.swift \
+    ZWUAL/CaptivePortalService*.swift \
     ZWUAL/CertificateTrust.swift \
+    ZWUAL/DefaultsKey.swift \
     ZWUAL/KeychainHelper.swift \
     ZWUAL/PortalProfile.swift \
-    Tools/zwual-probe/main.swift
+    ZWUAL/ResponseRule.swift \
+    Tools/zwual-probe/*.swift
 echo "Built Tools/zwual-probe/zwual-probe"

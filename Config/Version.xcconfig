@@ -1,0 +1,4 @@
+// The one place for the version and build number; see DEVELOPER.md, "Releasing".
+// Tools/bump-build.sh raises the build number (YYYYMMDD##).
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 2026122401

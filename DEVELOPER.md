@@ -5,10 +5,9 @@ For what the app does from a user's point of view, read [README.md](README.md)
 first. The README is for users only: put everything about building, the code,
 `zwual-probe` and releasing here, not there.
 
-ZWUAL is small (about 1,900 lines of Swift in 9 files, plus the 500-line
-`zwual-probe` tool), has no third-party dependencies and only two small shell
-scripts in `Tools/`. You can read all of it in an hour; this
-document tells you where to start and what is not obvious from the code.
+ZWUAL is small (about 2,200 lines of Swift, plus the 550-line `zwual-probe`
+tool) and has no third-party dependencies. No code file is longer than 200
+lines. You can read all of it in an hour; this document tells you where to start and what is not obvious from the code.
 
 ---
 
@@ -28,13 +27,15 @@ document tells you where to start and what is not obvious from the code.
 12. [Common changes, step by step](#12-common-changes-step-by-step)
 13. [Gotchas and known limitations](#13-gotchas-and-known-limitations)
 14. [Releasing](#14-releasing)
+15. [Tests](#15-tests)
+16. [Exceptions to the house rules](#16-exceptions-to-the-house-rules)
 
 ---
 
 ## 1. Building and running
 
 **Requirements:** a Mac with Xcode 15 or later. The app targets macOS 14
-(Sonoma) and later.
+(Sonoma) and later. Last built with Xcode 27.3.
 
 1. Open `ZWUAL.xcodeproj`.
 2. Select the **ZWUAL** target → *Signing & Capabilities* → choose your own
@@ -49,13 +50,17 @@ From the command line:
 xcodebuild -project ZWUAL.xcodeproj -target ZWUAL -configuration Debug build
 ```
 
-The repository contains no shared scheme (`xcuserdata/` is git-ignored), so use
-`-target`, not `-scheme`. Xcode creates a scheme on first open. If you set up
-CI, mark the scheme as *Shared* in Xcode and commit it.
+The shared scheme **ZWUAL** builds the app and runs the tests:
+
+```sh
+xcodebuild -project ZWUAL.xcodeproj -scheme ZWUAL -destination 'platform=macOS' test
+```
+
+See [section 15](#15-tests) for what is tested.
 
 **Testing against a firewall:** you need a ZyWALL/USG with web authentication
-(captive portal) enabled, and an account on it. There are no automated tests
-(see [Gotchas](#13-gotchas-and-known-limitations)), but there is a probe tool.
+(captive portal) enabled, and an account on it. The unit tests use a fake
+firewall; the probe tool checks a real one.
 
 ### zwual-probe (command-line tool)
 
@@ -153,10 +158,27 @@ ZWUAL/
 ├── CaptivePortalAgentApp.swift @main entry point; declares no windows
 ├── AppDelegate.swift         Creates the service and the status bar controller
 ├── StatusBarController.swift Menu bar icon, clicks, context menu, panels
-├── PreferencesView.swift     SwiftUI settings form (incl. certificate UI)
+├── PreferencesView.swift     SwiftUI settings window: form state, tabs, saving
 ├── AboutView.swift           SwiftUI About window and license popover
-├── CaptivePortalService.swift Login / keepalive / logout, connection state, verdicts
-├── PortalProfile.swift       Configurable URLs and recognition rules, DefaultsKey
+├── FirewallIcon.swift        Draws and tints the menu bar icon
+├── AccountSettingsTab.swift  Settings, Account tab: URL, credentials, certificate
+├── UntrustedCertificateBox.swift  Shows an untrusted certificate, with Accept button
+├── GeneralSettingsTab.swift  Settings, General tab: language and theme
+├── AppLanguage.swift         The chosen language (`AppleLanguages`)
+├── AppTheme.swift            The chosen appearance
+├── PortalSettingsTab.swift   Settings, Portal tab: URLs, bodies and rules
+├── PortalDraft.swift         The portal profile as the form edits it
+├── ConnectionState.swift     The state enum
+├── CaptivePortalService.swift Connection state, login / logout / keepalive control
+├── CaptivePortalService+Login.swift        Network steps of a login
+├── CaptivePortalService+Certificates.swift Check and forget certificates
+├── CaptivePortalService+Requests.swift     Requests, gw_addr / mp_idx, User-Agent
+├── CaptivePortalService+Verdicts.swift     Judges login, keepalive and logout answers
+├── CaptivePortalService+PageParsing.swift  Finds error_num, login form, message
+├── CaptivePortalService+Messages.swift     User-visible error messages
+├── PortalProfile.swift       Configurable URLs, bodies and recognition rules
+├── ResponseRule.swift        One recognition rule, and the answer it looks at
+├── DefaultsKey.swift         All `UserDefaults` keys
 ├── CertificateTrust.swift    TLS trust decisions and accepted-certificate store
 ├── KeychainHelper.swift      Password storage in the Keychain, KeychainKey
 ├── Localizable.xcstrings     UI strings, English source + Dutch
@@ -164,12 +186,22 @@ ZWUAL/
 ├── Assets.xcassets           AppIcon (all macOS sizes) and AccentColor
 ├── Info.plist                Bundle settings, ATS exception, LSUIElement
 └── ZWUAL.entitlements        App Sandbox + outgoing network
+ZWUALTests/                   Unit tests, see section 15
+Config/Version.xcconfig       The version and build number
 Tools/
+├── bump-build.sh             Raises the build number, see section 14
+├── screenshots/              Renders the app's windows to docs/screenshots (build.sh)
 ├── build-probe.sh            Builds the zwual-probe CLI (swiftc, no Xcode target)
 ├── clean-test.sh             Removes all stored settings, password and cookies (fresh-install test)
-└── zwual-probe/main.swift    Diagnostic CLI, see section 1
+├── zwual-probe/              Diagnostic CLI, see section 1; main.swift has the four steps
+└── marketing/                Draws the App Store creative assets in docs/creative (build.sh)
+zwual-privacy-policy.md       Privacy policy; Assets/ holds an identical copy
 LICENSE.txt                   Also bundled into the app, shown in About
+APP_STORE.md                  Texts and answers for App Store Connect
+docs/screenshots/             App Store screenshots
+docs/creative/                App Store header and search images
 docs/AppIcon-1024.png         Master image the AppIcon sizes are made from
+remove-from-publicgit.sh      Removes what does not belong in a public repository, see section 14
 ```
 
 The Xcode project uses classic groups (not folder references). **A new
@@ -224,7 +256,7 @@ CaptivePortalAgentApp (@main, SwiftUI App)
 
 ### Connection state machine
 
-`ConnectionState` (in `CaptivePortalService.swift`) drives the icon and the left-click
+`ConnectionState` (in `ConnectionState.swift`) drives the icon and the left-click
 action:
 
 ```
@@ -257,7 +289,7 @@ Two kinds of failure are deliberately treated differently:
 | `connected`    | red                    | `logout()` |
 | `failed`       | gray                   | `login()` (retry) |
 
-The icon is drawn in code (`makeFirewallIcon()`), not loaded from the asset
+The icon is drawn in code (`FirewallIcon.makeImage()`), not loaded from the asset
 catalog, so it can be a template image in the "disconnected" state and tinted
 in the others.
 
@@ -266,14 +298,15 @@ in the others.
 ## 5. The firewall protocol
 
 ZWUAL imitates the firewall's own captive-portal web page. All of this lives in
-`CaptivePortalService.login()`, `startKeepAlive()` and `logout()`.
+`CaptivePortalService`: `performLogin(attempt:)`, `startKeepAlive()` and `logout()`,
+with the requests in `CaptivePortalService+Requests.swift`.
 
 | Step       | Request | Notes |
 |------------|---------|-------|
 | Discover   | `GET {login URL}` (follows redirects) | The final URL normally has `gw_addr` and `mp_idx` query parameters. Without them, `gw_addr` = scheme + host + port of the login URL and `mp_idx` = `0`. |
 | Login      | `POST {gw_addr}/weblogin.cgi`, form body `username={username}&password={password}&mp_idx={mp_idx}` | Judged by `evaluateLogin(_:profile:)`, see below. |
 | Keepalive  | `GET {gw_addr}/access.cgi?callback=getTimes`, every 30 s | HTTP 401/403 or a body containing `"-1"` or `=-1` (default `sessionExpired` rules), a redirect away from `access.cgi` (USG FLEX sends you to `redirect.cgi`), or the login form (built in) → session expired → state `disconnected`. Network errors are ignored until the next try. |
-| Logout     | `POST {gw_addr}/setuser.cgi?external`, body `perform=logout&mp_idx=…` | Cookies are cleared **after** the request, because the firewall identifies the session by cookie. The answer is only judged when the profile has logout rules (see below). |
+| Logout     | `POST {gw_addr}/setuser.cgi?external`, body `perform=logout&mp_idx=…` | The firewall identifies the session by cookie, so the request takes the cookies along and the store is cleared at once; a late answer cannot touch the cookies of a new login. The answer is only judged when the profile has logout rules (see below). |
 
 The URLs and the login and logout bodies above are the defaults of the
 **portal profile** (`PortalProfile`, *Settings → Portal*). The profile is read
@@ -286,6 +319,13 @@ is not expanded again. Change the login body for firmware with other field
 names, or to add fields the portal's own form sends. Settings refuses a login
 body without `{password}`.
 
+**No password over HTTP from an HTTPS page.** When the login URL is HTTPS but
+`gw_addr` makes the login URL plain HTTP, `isDowngrade` refuses the login before
+anything is sent, and `CertificateTrustDelegate` does not follow a redirect that
+would repeat the login POST over HTTP. An absolute `http://` login URL in the
+portal profile is the user's own choice and is allowed. `zwual-probe` refuses in
+the same cases.
+
 **The Portal tab is hidden** for ordinary users: clicking the shield in the
 top-left of Settings 7 times (each click within 1.5 s of the last) shows it,
 and 7 more clicks hide it again. A tooltip on the header says so; the README
@@ -296,7 +336,7 @@ A hidden tab does not switch the profile off: a custom profile stays in use.
 
 **Profile rules come first.** Each step has a success and a failure list of
 `ResponseRule`s (`status:401`, `status:4xx`, `url:…`, `text:…` or plain text;
-case-insensitive *contains*). The verdict functions in `CaptivePortalService`
+case-insensitive *contains*). The verdict functions in `CaptivePortalService+Verdicts.swift`
 (`evaluateLogin`, `isSessionExpired(_:keepAliveURL:profile:)`,
 `evaluateLogout`) all work the same way:
 
@@ -409,6 +449,11 @@ session cannot hide the real certificate. The session is invalidated
 afterwards (`finishTasksAndInvalidate`); without that, the session keeps its
 delegate alive forever.
 
+*Forget* (`forgetCertificate(host:)`) removes the fingerprint, logs out of that
+firewall and replaces the `URLSession`. The replacement is needed: `flush()` and
+`reset()` keep approved TLS sessions, so a login would still succeed without a
+new trust decision (tested on macOS 27 with a real TLS server).
+
 **App Transport Security:** Info.plist sets only `NSAllowsArbitraryLoads`.
 Do **not** add `NSAllowsLocalNetworking` or any other ATS exception key: when
 one of those is present, macOS ignores `NSAllowsArbitraryLoads` and ATS blocks
@@ -426,6 +471,27 @@ self-signed certificates before the delegate runs (error `-1200` / `-9802`).
 | Accepted certificates | `UserDefaults.standard`, `[host: fingerprint]` | `acceptedCertificates` |
 | Portal profile (URLs, bodies and rules) | `UserDefaults.standard`, JSON `Data`; absent = defaults | `portalProfile` |
 | Portal tab shown | `UserDefaults.standard`, `Bool` | `showPortalSettings` |
+| Theme | `UserDefaults.standard`, `light` or `dark`; absent = system | `theme` |
+| Language | `UserDefaults.standard`, `[String]`; absent = system. The key macOS uses for its own per-app language | `AppleLanguages` |
+| HTTP cache | `URLCache.shared`, on disk; used because the session has the `.default` configuration | – |
+| Session cookies | `HTTPCookieStorage.shared`; cleared at logout | – |
+
+The app is sandboxed, so everything except the password is in
+`~/Library/Containers/nl.notmi.zwual/`. There are no log files and no login item.
+
+**Keychain:** `KeychainHelper` sets neither `kSecUseDataProtectionKeychain`,
+`kSecAttrSynchronizable` nor `kSecAttrAccessible`. The item is therefore in the
+file-based *login* keychain and is not synchronized through iCloud. Changing
+this makes the privacy policy incorrect.
+
+**Removing the app:** moving it to the Trash leaves the Keychain item and the
+container behind. There is no function in the app to delete them yet (see
+[TODO.md](TODO.md)); the README and the privacy policy describe how users do it
+by hand. For development, use `Tools/clean-test.sh`.
+
+When you change what is stored or which hosts the app connects to, update
+`zwual-privacy-policy.md` (including *Last updated*), its copy in `Assets/`, and
+the README in the same change.
 
 The settings form **never loads the stored password**. It only asks
 `KeychainHelper.hasPassword(forKey:)`, which checks that the item exists without
@@ -433,11 +499,14 @@ reading the secret. An empty password field on save means "keep the stored
 password"; a non-empty field replaces it. Keep it that way: the password must
 not be readable from the UI.
 
+`save` updates an existing item in place and throws a `KeychainError`, which
+Settings shows. So a failed save never loses the old password.
+
 `KeychainHelper` keeps an in-memory cache after the first read. Without it,
 macOS can show a Keychain prompt every time the password is read (for example
 after every rebuild with a different signature).
 
-The `UserDefaults` keys are in `enum DefaultsKey` (`PortalProfile.swift`) and
+The `UserDefaults` keys are in `enum DefaultsKey` (`DefaultsKey.swift`) and
 the Keychain account names in `enum KeychainKey` (`KeychainHelper.swift`); add
 new ones there, never as a string literal at the call site. `PortalProfile` decodes field by field, so a JSON with missing
 keys (older version, hand-written) keeps the defaults for those keys.
@@ -461,6 +530,8 @@ keys (older version, hand-written) keeps the defaults for those keys.
   overwrite a newer session. `logout()` also cancels `loginTask`.
 - The keepalive loop is a `Task` stored in `keepAliveTask`. `logout()` and a
   new `startKeepAlive` cancel it. It sleeps for 30 seconds between requests.
+- Background work gets the `URLSession` it started with as a parameter; the
+  property itself is only used on the main thread, since *Forget* replaces it.
 - `logout()` resets local state at once (so the icon changes immediately) and
   sends the logout request in a `Task.detached`, which it returns.
 - `KeychainHelper`'s in-memory cache is used from the main thread and from the
@@ -511,7 +582,10 @@ longer used) or untranslated.
 
 **Adding a language:** open `Localizable.xcstrings` and `InfoPlist.xcstrings`
 in Xcode, click **+** and pick the language. Xcode adds it to the project's
-known regions.
+known regions. Then add a case to `AppLanguage`, so users can choose it.
+
+A language chosen in Settings is stored in `AppleLanguages`, which macOS reads
+only when the app starts.
 
 ---
 
@@ -534,7 +608,7 @@ known regions.
 | **Tolerant reader** | `PortalProfile.init(from:)` | Decodes field by field: a profile JSON with missing keys (older version, hand-written) keeps the defaults. |
 | **Session snapshot** | `profile`, `gwAddr`, `mpIdx` in `CaptivePortalService` | Read once at login; a change in Settings does not affect a running session. |
 | **Generation counter** | `attempt`, `ifCurrent(_:_:)` | Stale results of an overtaken login, keepalive or logout are dropped; see [section 8](#8-concurrency-and-threading). |
-| **Edit buffer (draft)** | `PortalDraft` in `PreferencesView` | The form edits rules as text, so typing a new line is not undone by converting on every keystroke. |
+| **Edit buffer (draft)** | `PortalDraft` | The form edits rules as text, so typing a new line is not undone by converting on every keystroke. |
 
 ---
 
@@ -553,7 +627,12 @@ There is no linter configuration. Follow the existing code:
 - **Access control:** make everything `private` unless another type needs it.
   State that others may read but only the owner may change is `private(set)`.
   Use `final` for classes that are not meant to be subclassed (all classes in
-  the app are). Code that `zwual-probe` uses stays internal.
+  the app are). Code that `zwual-probe` uses stays internal, and so do members of
+  `CaptivePortalService` that its extensions in other files need. Those extensions
+  never set the state: they call methods in `CaptivePortalService.swift`, such as
+  `loginRejected(_:attempt:)`.
+- **File length:** at most 200 lines per code file, comments and blank lines
+  included. Split along responsibilities, not at an arbitrary point.
 - **Structure:** group code inside a type with `// MARK: - Section` comments
   (*Login*, *Logout*, *Keepalive*, *Certificates*, …).
 - **Errors:** errors are not thrown out of the service. Connection problems
@@ -566,7 +645,7 @@ There is no linter configuration. Follow the existing code:
   values that are guaranteed by constants (for example the `mailto:` URL in
   `AboutView`).
 - **SwiftUI:** small computed sub-views (`connectionBadge`,
-  `certificateSummary`) and helper functions (`untrustedCertificateBox(_:)`)
+  `certificateSummary`) and separate views (`UntrustedCertificateBox`)
   instead of one long `body`. Fixed widths on the root view; the panel takes
   its size from the view (`fittingSize`).
 - **Comments:** explain *why*, not *what*. Write them in English, since this is
@@ -580,11 +659,12 @@ There is no linter configuration. Follow the existing code:
 
 **Add a setting**
 1. Add a `@State` field in `PreferencesView`, loaded from `UserDefaults`.
-2. Add a `GridRow` to the `Grid` in `body`.
+2. Pass it as a `@Binding` to `AccountSettingsTab` and add a `GridRow` to the
+   `Grid` there.
 3. Store it in `save()`. A secret goes to `KeychainHelper`, never to
    `UserDefaults`.
 4. Read it in `CaptivePortalService`. Add the key to the table in
-   [section 7](#7-persistence).
+   [section 7](#7-persistence) and to the privacy policy.
 5. Build and translate the new strings.
 
 **Support a different firmware response**
@@ -592,7 +672,7 @@ There is no linter configuration. Follow the existing code:
 - Different error text without a code → add it to the default
   `loginFailure` rules in `PortalProfile`.
 - Different expiry text or status → add it to the default `sessionExpired` rules;
-  other expiry signals → `isSessionExpired(statusCode:body:finalURL:expectedPage:)`.
+  other expiry signals → the built-in `isSessionExpired(statusCode:body:finalURL:expectedPage:)`.
 - Different endpoints → change the defaults in `PortalProfile`; keep the
   protocol table in [section 5](#5-the-firewall-protocol) up to date.
 - For a single firewall, none of this needs code: users can set URLs and
@@ -618,7 +698,7 @@ done
 ```
 
 The menu bar icon is separate: it is drawn in
-`StatusBarController.makeFirewallIcon()`.
+`FirewallIcon.makeImage()`.
 
 ---
 
@@ -632,10 +712,6 @@ The menu bar icon is separate: it is drawn in
   `ZWUAL.entitlements`, and App Review will ask why.
 - **ATS keys:** see [section 6](#6-certificate-trust). Do not add
   `NSAllowsLocalNetworking`.
-- **No automated tests.** `CaptivePortalService.evaluateLoginResponse` (a pure
-  `static` function, written to be testable), `extractGwAddr` and
-  `CertificateTrustDelegate` are the best candidates for unit tests. A unit-test target would need to be added
-  to the project first.
 - **No logging.** For debugging, add `os.Logger` calls (subsystem = bundle
   identifier) and watch them in Console.app. Never log passwords or cookies.
 
@@ -643,17 +719,21 @@ The menu bar icon is separate: it is drawn in
 
 ## 14. Releasing
 
-1. Set the version in the target's build settings:
-   `MARKETING_VERSION` (vX.Y, shown to users; enter it without the `v`) and
-   `CURRENT_PROJECT_VERSION`, the build number (YYYYMMDD##): the date of the
-   build followed by a two-digit counter that starts at `01` for each day, for
-   example the second build of a day ends in `02`. App Store Connect requires it
+1. The version and build number are only in `Config/Version.xcconfig`. Do not set
+   them in Xcode's target editor: that would override the file.
+   - `MARKETING_VERSION`: X.Y, without the `v`. Edit it by hand.
+   - `CURRENT_PROJECT_VERSION`: the build number (YYYYMMDD##), the date of the
+     build followed by a two-digit counter that starts at `01` for each day. Run
+     `Tools/bump-build.sh` for every build that is handed out or uploaded.
+   App Store Connect requires it
    to be numeric and higher than the last upload, which this format guarantees.
    Info.plist reads both through `$(…)` variables, and the About window shows
-   them as *Version X.Y (YYYYMMDD##)*.
-2. Check that `Localizable.xcstrings` has no untranslated or stale keys.
+   them as *vX.Y (YYYYMMDD##)*.
+2. Run the tests. After a change to the windows, also run
+   `Tools/screenshots/build.sh`. Check that `Localizable.xcstrings` has no untranslated or stale keys.
 3. *Product → Archive* in Xcode, then *Distribute App → App Store Connect*.
-4. In the App Review notes, explain:
+4. Fill in App Store Connect from `APP_STORE.md` (only in the development
+   repository). In the App Review notes, explain:
    - why `NSAllowsArbitraryLoads` is needed: firewalls on local networks use
      HTTP or self-signed HTTPS, and certificates are checked by the app itself
      (pinning after explicit user approval);
@@ -661,3 +741,94 @@ The menu bar icon is separate: it is drawn in
      test account or a screen recording.
 5. Do not use the Zyxel name or logo in the App Store listing, other than to
    say which firewalls the app works with. See the disclaimer in the README.
+
+### Publishing the source code
+
+`remove-from-publicgit.sh` removes the App Store images and texts, the tools that
+make them, the `Assets/` folder, internal notes and files that may hold secrets.
+Never use `--apply` in the development repository, which still needs these files.
+
+The script does **not** clean the git history. Ours contains files that must not
+be published, such as Zyxel's portal templates and personal Xcode state. So
+publish a copy without history:
+
+1. Commit everything, and run `./remove-from-publicgit.sh` without options. It
+   only shows what it would remove. Check the list and the warnings.
+2. Make a separate clone with a branch that has no history:
+
+   ```sh
+   git clone --no-tags . ../zwual-public
+   cd ../zwual-public
+   git remote remove origin
+   git switch --orphan public
+   git checkout main -- .
+   git commit -m "Prepare the public source code"
+   ```
+
+3. Run `./remove-from-publicgit.sh --apply` there, then build and run the tests.
+4. Fold the removal into that single commit with `git commit --amend`, and
+   delete the old history with `git branch -D main`.
+5. Add the public repository as a remote and push only this branch:
+   `git push <remote> public:main`. Do not push tags or other branches.
+
+Update the lists at the top of the script in the same change that adds a new kind
+of promotional, internal or sensitive file.
+
+---
+
+## 15. Tests
+
+`ZWUALTests` compiles the app's sources itself and has **no host app**. So the
+tests never start ZWUAL and never touch its settings, cookies or password:
+
+- `MockFirewall` (a `URLProtocol`) answers every request in-process;
+- `FakeKeychain` replaces the Security calls through `KeychainHelper.backend`;
+- `WindowTests` operates the real SwiftUI views through accessibility. Windows
+  flash on the screen for a moment while it runs.
+
+A new app source file must be added to **both** targets.
+
+Scenarios: 25 of 29 automated (86%). Code coverage of the app: 89.6% on
+December 24, 2026. The target for both is 85%.
+
+| Scenario | Automated |
+|----------|-----------|
+| Rules: status, URL, text, invalid rules | yes |
+| Profile: URLs, encoding, JSON with missing keys, damaged data | yes |
+| Login: success, credentials and index sent | yes |
+| Login: incomplete configuration, invalid portal URL | yes |
+| Login: every way firmware rejects one, every `error_num` | yes |
+| Login: own success and failure rules | yes |
+| Login: no network, unknown host, timeout, TLS error, refused | yes |
+| Login: HTTPS page that asks for HTTP is refused | yes |
+| Login: redirect of the POST to HTTP is not followed | yes |
+| Login: plain HTTP configured by the user | yes |
+| Login overtaken by a logout | yes |
+| Keepalive: active, expired, network error | yes |
+| Logout: cookies sent and cleared, failure shown | yes |
+| Late logout does not disturb a new login | yes |
+| Certificate: unknown, accepted, changed, trusted by macOS | yes |
+| Certificate: *Forget* logs out of that firewall only | yes |
+| Certificate: *Forget* with a real TLS connection | no, check by hand |
+| Password: add, update, read, delete, Keychain error | yes |
+| Password: the real Keychain | no, check by hand |
+| Theme: system, light, dark, unknown value | yes |
+| Language: system, chosen, unsupported falls back to English | yes |
+| Language: change after a restart | no, check by hand |
+| Translations complete, placeholders equal | yes |
+| Settings: save, refuse, Keychain error, every tab | yes |
+| Settings: accept and forget a certificate, restore defaults | yes |
+| Windows open with the theme; a rejected login opens Settings | yes |
+| About: license and close | yes |
+| Menu bar: left click, right click | no, check by hand |
+| Quit without a session | yes |
+
+---
+
+## 16. Exceptions to the house rules
+
+| Rule | Exception | Reason |
+|------|-----------|--------|
+| macOS 12 as the minimum version | macOS 14 | Approved by the maintainer; the code uses APIs that macOS 12 does not have. |
+| Validate certificates and use TLS | `NSAllowsArbitraryLoads`, see [section 6](#6-certificate-trust) | Firewalls use self-signed certificates or plain HTTP. The app checks certificates itself. |
+| Validate certificates | `zwual-probe` accepts any certificate, see [section 1](#1-building-and-running) | A diagnostic tool must be able to show the pages; it prints the fingerprint. |

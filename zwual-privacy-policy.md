@@ -1,6 +1,6 @@
 # Privacy Policy for ZWUAL
 
-_Last updated: December 4, 2026_
+_Last updated: December 24, 2026_
 
 ZWUAL ("the App", "we") is a menu bar application that logs you in to the web authentication portal (captive portal) of your (ZyWALL / USG) firewall.
 
@@ -8,27 +8,41 @@ ZWUAL ("the App", "we") is a menu bar application that logs you in to the web au
 
 ## Data we do not collect
 
-- We do not collect personal information, usage data, analytics, or crash reports.
-- We do not use cookies, trackers, advertising identifiers, or third-party SDKs.
-- We do not transmit any data to us or to any third party. The App communicates exclusively with the firewall login URL that you configure yourself (for example, `https://192.168.1.1/user/login.html`).
+- We do not collect personal information, usage data, analytics, or crash reports. Apple may share crash reports and usage statistics with us if you allow this in macOS, or if you test the App through TestFlight. The App itself plays no part in that; Apple's privacy policy applies.
+- We do not use tracking cookies, trackers, advertising identifiers, or third-party SDKs. The App only accepts the session cookies of your firewall, which it needs to keep you logged in, and clears them when logging out.
+- We do not transmit any data to us. The App only communicates as described under "Network traffic" below.
 
 ## Data stored on your device
 
-To let you log in with one click, the App stores the following information **locally on your Mac only**, using the macOS Keychain and App preferences:
+To let you log in with one click, the App stores the following information **locally on your Mac**:
 
-- The login URL of your firewall;
-- Your portal username;
-- Your portal password (stored securely in the macOS Keychain);
-- The selected portal, if applicable.
+- In the macOS Keychain: your portal password. It is not synchronized through iCloud Keychain;
+- In the App's preferences: the login URL of your firewall, your portal username, the portal settings (addresses, form fields and recognition rules), whether the Portal tab is shown, the language and theme you chose, and the host name and fingerprint of each certificate you accepted;
+- In the App's cache: macOS may temporarily keep pages and addresses received from your firewall.
 
-This data never leaves your device, except for the login credentials sent directly by your Mac to your own firewall when you log in. Removing the App from your Mac deletes this data.
+The App does not send this data anywhere, except for the login credentials and session requests described under "Network traffic". Backups of your Mac, such as Time Machine, may contain it. If you use *Copy profile*, the portal settings are placed on the clipboard, without your username and password unless you typed those into the portal settings yourself.
+
+## Removing your data
+
+**Moving the App to the Trash does not delete this data.** To delete it yourself:
+
+1. Quit ZWUAL (right-click its menu bar icon and choose *Quit ZWUAL*). This also logs you out.
+2. Move ZWUAL to the Trash.
+3. Open *Keychain Access* (search for it with Spotlight), select the *login* keychain, search for `nl.notmi.zwual` and delete the item found. This removes your password.
+4. In the Finder, choose *Go > Go to Folder…*, enter `~/Library/Containers/`, and move the folder `nl.notmi.zwual` (the Finder may show it as *ZWUAL*) to the Trash. This removes the preferences, cache and cookies.
+5. Empty the Trash.
+
+Copies in backups remain until you delete those backups.
 
 ## Network traffic
 
-When you use the App, it connects only to:
+When you use the App, it connects to:
 
-- The firewall login URL you have configured, to authenticate your session and keep it alive; and
-- Apple's standard macOS services (for example, to check whether the App itself is properly signed), if applicable.
+- The firewall login URL you have configured, and any address that page redirects to;
+- The firewall address given by that login page, or the addresses you entered in the portal settings, to log you in, keep your session alive and log you out. Your username and password are sent to this address. It is normally your own firewall, but it can be a different host name than the login URL; and
+- Services that macOS itself may contact, such as Apple's services, or a certificate authority to check a certificate.
+
+If your firewall uses `http://` instead of `https://`, your username and password are sent over the network unencrypted.
 
 We have no ability to view, intercept, or store this traffic.
 
